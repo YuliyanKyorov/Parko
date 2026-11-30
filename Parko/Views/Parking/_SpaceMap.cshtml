@@ -1,30 +1,51 @@
 @model ParkingSpaceMapViewModel
 
-<div class="row g-1" aria-label="Parking space status">
-    @foreach (var space in Model.Spaces)
+<div class="parking-lot-map" aria-label="Parking space status">
+    @for (var rowIndex = 0; rowIndex < 5; rowIndex++)
     {
-        var colorClass = space.IsVip
-            ? "btn-warning"
-            : space.IsOccupied
-                ? "btn-danger"
-                : "btn-success";
-        var status = space.IsVip ? "VIP" : space.IsOccupied ? "Occupied" : "Available";
-        var tooltip = space.IsOccupied && !string.IsNullOrWhiteSpace(space.LicensePlate)
-            ? $"License plate: {space.LicensePlate}\nModel: {space.VehicleModel}"
-            : null;
-        <div class="col-2 col-md-1" title="@tooltip">
-            <div class="ratio ratio-1x1">
-                <button type="button"
-                        class="btn btn-sm @colorClass w-100 h-100 p-1 d-flex flex-column justify-content-center @(Model.IsInteractive ? "parking-space-choice" : "")"
-                        data-space-id="@space.Id"
-                        data-occupied="@space.IsOccupied"
-                        aria-label="Space @space.Id: @status@(tooltip is null ? string.Empty : $", License plate: {space.LicensePlate}, Model: {space.VehicleModel}")"
-                        aria-pressed="false"
-                        disabled="@(!Model.IsInteractive)">
-                    <span class="d-block small">#@space.Id</span>
-                    <span class="d-block small">@status</span>
-                </button>
-            </div>
+        var rowSpaces = Model.Spaces.Skip(rowIndex * 20).Take(20).ToList();
+        if (rowSpaces.Count == 0)
+        {
+            continue;
+        }
+
+        <div class="parking-lane">
+            @foreach (var space in rowSpaces)
+            {
+                var colorClass = space.IsVip
+                    ? "btn-warning"
+                    : space.IsOccupied
+                        ? "btn-danger"
+                        : "btn-success";
+                var status = space.IsVip ? "VIP" : space.IsOccupied ? "Occupied" : "Available";
+
+                <div class="parking-space">
+                    <button type="button"
+                            class="btn @colorClass parking-space-button @(Model.IsInteractive ? "parking-space-choice" : "")"
+                            data-space-id="@space.Id"
+                            data-occupied="@space.IsOccupied"
+                            aria-label="Space @space.Id: @status"
+                            aria-pressed="false"
+                            disabled="@(!Model.IsInteractive)">
+                        <span class="parking-space-number">@space.Id</span>
+                    </button>
+                    @if (space.IsOccupied && Model.ShowVehicleDetails)
+                    {
+                        <span class="parking-space-tooltip" role="tooltip">
+                            <span><strong>License plate</strong>: @space.Vehicle</span>
+                            <span><strong>Model</strong>: @space.Model</span>
+                        </span>
+                    }
+                </div>
+            }
         </div>
+
+        @if (rowIndex < 4)
+        {
+            <div class="parking-driving-lane @(rowIndex % 2 == 0 ? "direction-left" : "direction-right")"
+                 aria-hidden="true">
+                <span class="parking-arrow"></span>
+            </div>
+        }
     }
 </div>

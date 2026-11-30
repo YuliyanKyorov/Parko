@@ -1,24 +1,42 @@
-﻿using System.Text.RegularExpressions;
+using System.Collections.Generic;
+using System.Data;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Parko.Data;
 using Parko.Models;
+
 namespace Parko.Services;
 
-public class ParkingService
+public partial class ParkingService(ParkoDbContext db)
 {
-    private readonly ParkoDbContext _db;
+    public const int MaximumCompletedHistoryRecords = 12;
 
-    public ParkingService(ParkoDbContext db)
+    private readonly ParkoDbContext _db = db;
+
+    // Cyrillic letters that look like Latin letters on Bulgarian plates are mapped to Latin,
+    // so "СА1234АВ" typed in either alphabet is treated as the same plate.
+    private static readonly Dictionary<char, char> CyrillicToLatin = new()
     {
-        _db = db;
-    }
+        ['\u0410'] = 'A', ['\u0412'] = 'B', ['\u0415'] = 'E', ['\u041A'] = 'K', ['\u041C'] = 'M', ['\u041D'] = 'H',
+        ['\u041E'] = 'O', ['\u0420'] = 'P', ['\u0421'] = 'C', ['\u0422'] = 'T', ['\u0423'] = 'Y', ['\u0425'] = 'X'
+    };
 
     public static string NormalizePlate(string? plate)
-        => Regex.Replace(plate ?? string.Empty, @"[\s-]", string.Empty).ToUpperInvariant();
+    {
+        var cleaned = MyRegex().Replace(plate ?? string.Empty, string.Empty).ToUpperInvariant();
+        return string.Create(cleaned.Length, cleaned, (span, source) =>
+        {
+            for (var i = 0; i < source.Length; i++)
+            {
+                span[i] = CyrillicToLatin.TryGetValue(source[i], out var latin) ? latin : source[i];
+            }
+        });
+    }
 
     public static bool IsValidPlate(string? plate)
-        => Regex.IsMatch(NormalizePlate(plate), @"^[A-Z\u0410-\u042F0-9]{4,12}$");
+        => !string.IsNullOrEmpty(plate) && PlateRegex().IsMatch(plate);
 
+    
     public static decimal Price(double minutes, bool isVip = false)
         => ParkingPricing.Calculate(minutes, isVip);
 
@@ -56,83 +74,79 @@ public class ParkingService
             return (false, "Enter valid vehicle details.");
         }
 
-        await using var transaction = await _db.Database.BeginTransactionAsync();
+                    await using var transaction = await _db.Database.BeginTransactionAsync();
 
-        if (await _db.Cars.AnyAsync(car => car.Vehicle == plate && car.ReleaseTime == null))
-        {
-            return (false, "This car is already in the parking lot.");
-        }
-
-        int spaceId;
-        if (model.SpaceId.HasValue)
-        {
-            spaceId = model.SpaceId.Value;
-            if (!await _db.ParkingSpaces.AnyAsync(space => space.Id == spaceId))
-            {
-                return (false, "The selected space does not exist.");
-            }
-
-            if (await _db.Cars.AnyAsync(car => car.ParkingSpaceId == spaceId && car.ReleaseTime == null))
-            {
-                return (false, $"Space {spaceId} is occupied.");
-            }
-        }
-        else
-        {
-            var occupiedIds = await _db.Cars
-                .Where(car => car.ReleaseTime == null)
-                .Select(car => car.ParkingSpaceId)
-                .ToListAsync();
-
-            spaceId = Enumerable.Range(1, 100).FirstOrDefault(id => !occupiedIds.Contains(id));
-            if (spaceId == 0)
-            {
-                return (false, "There are no available spaces.");
-            }
-        }
-
-        var vip = await FindVipAsync(plate);
-        var usePoint = await TryUseVipPointAsync(vip?.Client?.VipPoint?.Id);
-
-        var car = new Car
-        {
-            Vehicle = plate,
-            Model = model.Model.Trim(),
-            EntryTime = DateTime.Now,
-            ParkingSpaceId = spaceId,
-            IsVip = vip != null,
-            UsedPoint = usePoint
-        };
-
-        _db.Cars.Add(car);
-        try
-        {
-            await _db.SaveChangesAsync();
-            await transaction.CommitAsync();
-            return (true, $"Registered at space {spaceId}." +
-                (usePoint ? " VIP: 1 point used." : vip != null ? " VIP points exhausted – €1.20/hour." : ""));
-        }
-        catch (DbUpdateException)
-        {
-            await transaction.RollbackAsync();
-            await transaction.DisposeAsync();
-            _db.Entry(car).State = EntityState.Detached;
-
-            if (await _db.Cars.AnyAsync(existingCar =>
-                existingCar.Vehicle == plate && existingCar.ReleaseTime == null))
+            if (await _db.Cars.AnyAsync(car => car.Vehicle == plate && car.ReleaseTime == null))
             {
                 return (false, "This car is already in the parking lot.");
             }
 
-            if (await _db.Cars.AnyAsync(existingCar =>
-                existingCar.ParkingSpaceId == spaceId && existingCar.ReleaseTime == null))
+            int spaceId;
+            if (model.SpaceId.HasValue)
             {
-                return (false, $"Space {spaceId} is occupied.");
+                spaceId = model.SpaceId.Value;
+                if (!await _db.ParkingSpaces.AnyAsync(space => space.Id == spaceId))
+                {
+                    return (false, "The selected space does not exist.");
+                }
+
+                if (await _db.Cars.AnyAsync(car => car.ParkingSpaceId == spaceId && car.ReleaseTime == null))
+                {
+                    return (false, $"Space {spaceId} is occupied.");
+                }
+            }
+            else
+            {
+                spaceId = await FindAvailableParkingSpaceId();
+                if (spaceId == 0)
+                {
+                    return (false, "There are no available spaces.");
+                }
             }
 
-            throw;
+            var vip = await FindVipAsync(plate);
+            var usePoint = await TryUseVipPointAsync(vip?.Client?.VipPoint?.Id);
+
+            var car = new Car
+            {
+                Vehicle = plate,
+                Model = model.Model.Trim(),
+                EntryTime = DateTime.Now,
+                ParkingSpaceId = spaceId,
+                IsVip = vip != null,
+                UsedPoint = usePoint
+            };
+
+            _db.Cars.Add(car);
+            try
+            {
+                await _db.SaveChangesAsync();
+                await transaction.CommitAsync();
+                return (true, $"Registered at space {spaceId}." +
+                    (usePoint ? " VIP: 1 point used." : vip != null ? " VIP points exhausted – €1.20/hour." : ""));
+            }
+            catch (DbUpdateException)
+            {
+                await transaction.RollbackAsync();
+                await transaction.DisposeAsync();
+                _db.Entry(car).State = EntityState.Detached;
+
+                if (await _db.Cars.AnyAsync(existingCar =>
+                    existingCar.Vehicle == plate && existingCar.ReleaseTime == null))
+                {
+                    return (false, "This car is already in the parking lot.");
+                }
+
+                if (await _db.Cars.AnyAsync(existingCar =>
+                    existingCar.ParkingSpaceId == spaceId && existingCar.ReleaseTime == null))
+                {
+                    return (false, $"Space {spaceId} is occupied.");
+                }
+
+                throw;
+            }
         }
-    }
+
 
     public async Task<(bool ok, string msg)> ParkCarAsync(ParkCarViewModel model, string ownerId)
     {
@@ -214,7 +228,10 @@ public class ParkingService
             return (false, id <= 0 ? "Car not found." : "Minutes must be non-negative.");
         }
 
-        var car = await _db.Cars.FindAsync(id);
+        await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        var car = await _db.Cars
+            .Include(existingCar => existingCar.Owner)
+            .FirstOrDefaultAsync(existingCar => existingCar.Id == id);
         if (car == null || car.ReleaseTime != null)
         {
             return (false, "Car not found.");
@@ -225,10 +242,90 @@ public class ParkingService
         var price = car.UsedPoint ? 0m : Price(minutes, car.IsVip);
 
         car.Price = price;
+        var cashRegisterShift = await _db.CashRegisterShifts
+            .FirstOrDefaultAsync(shift => shift.ClosedAt == null);
+        if (cashRegisterShift == null)
+        {
+            cashRegisterShift = new CashRegisterShift { StartedAt = DateTime.Now };
+            _db.CashRegisterShifts.Add(cashRegisterShift);
+        }
+
+        cashRegisterShift.Total += price;
+        _db.CashRegisterPayments.Add(new CashRegisterPayment
+        {
+            CashRegisterShift = cashRegisterShift,
+            Vehicle = car.Vehicle,
+            Model = car.Model,
+            UserName = car.Owner?.UserName,
+            Amount = price,
+            PaidAt = DateTime.Now
+        });
+
         await _db.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        if (!string.IsNullOrWhiteSpace(car.OwnerUserId))
+        {
+            await TrimCompletedHistoryAsync(car.OwnerUserId);
+        }
 
         return (true, $"Space {car.ParkingSpaceId} is free. Stay: {Math.Round(minutes)} min. Price: {car.Price:F2} €" +
                (car.UsedPoint ? " (paid with 1 VIP point)" : ""));
+    }
+
+    public async Task<CashRegisterShift> GetOpenCashRegisterShiftAsync()
+    {
+        var shift = await _db.CashRegisterShifts
+            .FirstOrDefaultAsync(existingShift => existingShift.ClosedAt == null);
+        if (shift != null)
+        {
+            return shift;
+        }
+
+        shift = new CashRegisterShift { StartedAt = DateTime.Now };
+        _db.CashRegisterShifts.Add(shift);
+        await _db.SaveChangesAsync();
+        return shift;
+    }
+
+    public async Task ResetCashRegisterAsync()
+    {
+        await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        var currentShift = await _db.CashRegisterShifts
+            .FirstOrDefaultAsync(shift => shift.ClosedAt == null);
+        var now = DateTime.Now;
+
+        if (currentShift != null)
+        {
+            currentShift.ClosedAt = now;
+        }
+
+        _db.CashRegisterShifts.Add(new CashRegisterShift { StartedAt = now });
+        await _db.SaveChangesAsync();
+        await transaction.CommitAsync();
+    }
+
+    public async Task TrimCompletedHistoryAsync(string ownerId)
+    {
+        if (string.IsNullOrWhiteSpace(ownerId))
+        {
+            return;
+        }
+
+        var olderRecords = await _db.Cars
+            .Where(car => car.OwnerUserId == ownerId && car.ReleaseTime != null)
+            .OrderByDescending(car => car.ReleaseTime)
+            .ThenByDescending(car => car.Id)
+            .Skip(MaximumCompletedHistoryRecords)
+            .ToListAsync();
+
+        if (olderRecords.Count == 0)
+        {
+            return;
+        }
+
+        _db.Cars.RemoveRange(olderRecords);
+        await _db.SaveChangesAsync();
     }
 
     public async Task<CarDeletionResult> DeleteReleasedCarAsync(int id)
@@ -263,6 +360,24 @@ public class ParkingService
 
         return updatedCount == 1;
     }
+
+    private async Task<int> FindAvailableParkingSpaceId()
+    {
+        var occupiedSpaces = await _db.Cars
+            .Where(car => car.ReleaseTime == null)
+            .Select(car => car.ParkingSpaceId)
+            .Distinct()
+            .ToListAsync();
+
+        return Enumerable.Range(1, 100).FirstOrDefault(id => !occupiedSpaces.Contains(id));
+    }
+
+    [GeneratedRegex(@"[\s-]")]
+    private static partial Regex MyRegex();
+
+    [GeneratedRegex(@"^[A-ZА-Я0-9]{4,12}$")]
+    private static partial Regex PlateRegex();
+    
 }
 
 public enum CarDeletionResult

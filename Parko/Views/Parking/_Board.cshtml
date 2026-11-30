@@ -1,4 +1,26 @@
 @model ParkingBoardViewModel
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
+<div class="row align-items-stretch g-3 mb-3">
+  <div class="col-12 col-md-8">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body d-flex align-items-center gap-3">
+        <div class="bg-primary text-white rounded-2 px-4 py-3">
+          <div class="small">Cash register</div>
+          <strong class="fs-4">@Model.CashRegisterShift.Total.ToString("F2") €</strong>
+        </div>
+        <div class="text-secondary">
+          Current report started @Model.CashRegisterShift.StartedAt.ToString("g")
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-md-4">
+    <a asp-controller="Parking" asp-action="CashReport"
+       class="btn btn-danger btn-lg w-100 h-100 d-flex align-items-center justify-content-center">
+      Cash report / Receipt
+    </a>
+  </div>
+</div>
 <div class="row justify-content-center">
   <div class="col-12 col-lg-9">
     <div class="card border-0 shadow-sm mb-3">
@@ -19,7 +41,7 @@
     <h2 class="h4">Cars (latest 50)</h2>
     <div class="table-responsive">
     <table class="table table-sm table-striped align-middle">
-        <tr><th>ID</th><th>License plate</th><th>Model</th><th>Space</th><th>Entry time</th><th>Exit time</th><th>Price</th><th>Actions</th></tr>
+        <tr><th>ID</th><th>License plate</th><th>Model</th><th>Space</th><th>Entry time</th><th>Exit time</th><th>User</th><th>Price</th><th>Actions</th></tr>
         @foreach (var c in Model.Cars)
         {
             <tr>
@@ -29,13 +51,17 @@
                 <td>@c.ParkingSpaceId</td>
                 <td>@c.EntryTime</td>
                 <td>@c.ReleaseTime</td>
+                <td>@(c.Owner?.UserName ?? "—")</td>
                 <td>@(c.UsedPoint ? "1 VIP" : c.Price.HasValue ? c.Price.Value.ToString("F2") + " €" : "")</td>
                 <td>
                     @if (c.ReleaseTime == null)
                     {
                         <form asp-controller="Parking" asp-action="CheckOut" method="post" class="d-flex gap-2">
                             <input type="hidden" name="id" value="@c.Id">
-                            <input name="simMinutes" class="form-control form-control-sm" type="number" min="0" max="2147483647" placeholder="Minutes (test)" aria-label="Test duration in minutes">
+                            @if (HostEnvironment.EnvironmentName == "Development")
+                            {
+                                <input name="simMinutes" class="form-control form-control-sm" type="number" min="0" max="2147483647" placeholder="Minutes (test)" aria-label="Test duration in minutes">
+                            }
                             <button type="submit" class="btn btn-primary btn-sm text-nowrap">Check out</button>
                         </form>
                     }

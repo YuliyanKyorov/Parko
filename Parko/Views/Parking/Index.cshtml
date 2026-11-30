@@ -125,6 +125,70 @@ else
             </div>
         </div>
     </div>
+
+    <div class="row justify-content-center mt-4">
+        <div class="col-12 col-lg-9">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-4">
+                    <h2 class="h4 text-primary">My parking history</h2>
+                    <p class="text-secondary">Your active vehicles and up to 12 of your latest completed parking visits. Older completed records are deleted automatically.</p>
+                    <p class="small text-secondary">The amount shown is the calculated parking fee; payment transactions are not recorded by the system.</p>
+                    @if (Model.MyCars.Count == 0)
+                    {
+                        <p class="mb-0">You have no registered vehicles yet.</p>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-sm table-striped align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>License plate</th>
+                                        <th>Model</th>
+                                        <th>Space</th>
+                                        <th>Entry time</th>
+                                        <th>Exit time</th>
+                                        <th>Parking fee</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var car in Model.MyCars)
+                                    {
+                                        <tr>
+                                            <td>@car.Vehicle</td>
+                                            <td>@car.Model</td>
+                                            <td>@car.ParkingSpaceId</td>
+                                            <td>@car.EntryTime.ToString("g")</td>
+                                            <td>@(car.ReleaseTime.HasValue ? car.ReleaseTime.Value.ToString("g") : "Still parked")</td>
+                                            <td>
+                                                @if (!car.ReleaseTime.HasValue)
+                                                {
+                                                    <span>Pending checkout</span>
+                                                }
+                                                else if (car.UsedPoint)
+                                                {
+                                                    <span>1 VIP point</span>
+                                                }
+                                                else if (car.Price.HasValue)
+                                                {
+                                                    <span>@car.Price.Value.ToString("F2") €</span>
+                                                }
+                                                else
+                                                {
+                                                    <span>—</span>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script>
         const spaceSelection = document.getElementById('space-selection');
         const spaceSelectionStatus = document.getElementById('space-selection-status');

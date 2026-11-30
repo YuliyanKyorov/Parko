@@ -279,6 +279,78 @@ namespace Parko.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Parko.Models.CashRegisterPayment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(8,2)");
+
+                    b.Property<int>("CashRegisterShiftId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("PaidAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserName")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("Vehicle")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CashRegisterShiftId", "PaidAt");
+
+                    b.ToTable("CashRegisterPayments");
+                });
+
+            modelBuilder.Entity("Parko.Models.CashRegisterShift", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("Total")
+                        .HasColumnType("decimal(12,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClosedAt")
+                        .IsUnique()
+                        .HasFilter("[ClosedAt] IS NULL");
+
+                    b.ToTable("CashRegisterShifts");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            StartedAt = new DateTime(2026, 11, 22, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            Total = 0m
+                        });
+                });
+
             modelBuilder.Entity("Parko.Models.Client", b =>
                 {
                     b.Property<int>("Id")
@@ -885,6 +957,17 @@ namespace Parko.Migrations
                     b.Navigation("ParkingSpace");
                 });
 
+            modelBuilder.Entity("Parko.Models.CashRegisterPayment", b =>
+                {
+                    b.HasOne("Parko.Models.CashRegisterShift", "CashRegisterShift")
+                        .WithMany("Payments")
+                        .HasForeignKey("CashRegisterShiftId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CashRegisterShift");
+                });
+
             modelBuilder.Entity("Parko.Models.VipCarRecord", b =>
                 {
                     b.HasOne("Parko.Models.Client", "Client")
@@ -903,6 +986,11 @@ namespace Parko.Migrations
                         .HasForeignKey("Parko.Models.VipPoint", "ClientId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Parko.Models.CashRegisterShift", b =>
+                {
+                    b.Navigation("Payments");
                 });
 
             modelBuilder.Entity("Parko.Models.Client", b =>

@@ -13,6 +13,8 @@ namespace Parko.Data
         public DbSet<VipPoint> VipPoints => Set<VipPoint>();
         public DbSet<ParkingSpace> ParkingSpaces => Set<ParkingSpace>();
         public DbSet<Car> Cars => Set<Car>();
+        public DbSet<CashRegisterShift> CashRegisterShifts => Set<CashRegisterShift>();
+        public DbSet<CashRegisterPayment> CashRegisterPayments => Set<CashRegisterPayment>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -28,6 +30,27 @@ namespace Parko.Data
             modelBuilder.Entity<Client>().HasOne(c => c.VipPoint).WithOne().HasForeignKey<VipPoint>(p => p.ClientId);
             modelBuilder.Entity<VipCarRecord>().HasIndex(v => v.Vehicle).IsUnique();
             modelBuilder.Entity<Car>().Property(c => c.Price).HasColumnType("decimal(8,2)");
+            modelBuilder.Entity<CashRegisterShift>().Property(shift => shift.Total).HasColumnType("decimal(12,2)");
+            modelBuilder.Entity<CashRegisterPayment>().Property(payment => payment.Amount).HasColumnType("decimal(8,2)");
+            modelBuilder.Entity<CashRegisterPayment>().Property(payment => payment.Vehicle).HasMaxLength(12);
+            modelBuilder.Entity<CashRegisterPayment>().Property(payment => payment.Model).HasMaxLength(100);
+            modelBuilder.Entity<CashRegisterPayment>().Property(payment => payment.UserName).HasMaxLength(256);
+            modelBuilder.Entity<CashRegisterPayment>()
+                .HasOne(payment => payment.CashRegisterShift)
+                .WithMany(shift => shift.Payments)
+                .HasForeignKey(payment => payment.CashRegisterShiftId)
+                .OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<CashRegisterPayment>()
+                .HasIndex(payment => new { payment.CashRegisterShiftId, payment.PaidAt });
+            modelBuilder.Entity<CashRegisterShift>()
+                .HasIndex(shift => shift.ClosedAt)
+                .IsUnique()
+                .HasFilter("[ClosedAt] IS NULL");
+            modelBuilder.Entity<CashRegisterShift>().HasData(new CashRegisterShift
+            {
+                Id = 1,
+                StartedAt = new DateTime(2026, 11, 22)
+            });
             modelBuilder.Entity<ParkingSpace>()
                 .ToTable(table => table.HasCheckConstraint(
                     "CK_ParkingSpaces_Id_Range", "[Id] >= 1 AND [Id] <= 100"));

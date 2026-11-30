@@ -13,15 +13,24 @@ public class ParkingController : Controller
 {
     private readonly ParkoDbContext _db;
     private readonly ParkingService _parking;
+    private readonly IWebHostEnvironment _environment;
 
-    public ParkingController(ParkoDbContext db, ParkingService parking)
+    public ParkingController(ParkoDbContext db, ParkingService parking, IWebHostEnvironment environment)
     {
         _db = db;
         _parking = parking;
+        _environment = environment;
     }
 
     public async Task<IActionResult> Index()
     {
+        var isAdmin = User.IsInRole(IdentitySeeder.AdministratorRole);
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!isAdmin && !string.IsNullOrWhiteSpace(userId))
+        {
+            await _parking.TrimCompletedHistoryAsync(userId);
+        }
+
         var parkingSpaces = await _db.ParkingSpaces
             .OrderBy(space => space.Id)
             .Select(space => space.Id)
@@ -39,6 +48,34 @@ public class ParkingController : Controller
             .Distinct()
             .ToListAsync();
 
+        var activeCars = isAdmin
+            ? await _db.Cars
+                .Where(car => car.ReleaseTime == null)
+                .ToDictionaryAsync(car => car.ParkingSpaceId)
+            : new Dictionary<int, Car>();
+
+        var myCars = new List<Car>();
+        if (!isAdmin && !string.IsNullOrWhiteSpace(userId))
+        {
+            var myActiveCars = await _db.Cars
+                .Where(car => car.OwnerUserId == userId && car.ReleaseTime == null)
+                .OrderByDescending(car => car.EntryTime)
+                .ThenByDescending(car => car.Id)
+                .ToListAsync();
+            var myCompletedCars = await _db.Cars
+                .Where(car => car.OwnerUserId == userId && car.ReleaseTime != null)
+                .OrderByDescending(car => car.ReleaseTime)
+                .ThenByDescending(car => car.Id)
+                .Take(ParkingService.MaximumCompletedHistoryRecords)
+                .ToListAsync();
+
+            myCars = myActiveCars
+                .Concat(myCompletedCars)
+                .OrderByDescending(car => car.EntryTime)
+                .ThenByDescending(car => car.Id)
+                .ToList();
+        }
+
         return View(new ParkingDashboardViewModel
         {
             ParkingSpaces = parkingSpaces,
@@ -48,47 +85,104 @@ public class ParkingController : Controller
             SpaceMap = new ParkingSpaceMapViewModel
             {
                 IsInteractive = true,
+                ShowVehicleDetails = isAdmin,
                 Spaces = parkingSpaces.Select(spaceId => new ParkingSpaceStatusViewModel
                 {
                     Id = spaceId,
                     IsOccupied = occupiedSpaces.Contains(spaceId),
-                    IsVip = vipOccupiedSpaces.Contains(spaceId)
+                    IsVip = vipOccupiedSpaces.Contains(spaceId),
+                    Vehicle = activeCars.TryGetValue(spaceId, out var activeCar) ? activeCar.Vehicle : null,
+                    Model = activeCars.TryGetValue(spaceId, out activeCar) ? activeCar.Model : null
                 }).ToList()
             },
-            IsAdmin = User.IsInRole(IdentitySeeder.AdministratorRole)
+            MyCars = myCars,
+            IsAdmin = isAdmin
         });
     }
 
     [Authorize(Roles = IdentitySeeder.AdministratorRole)]
     public async Task<IActionResult> Board()
     {
-        var activeCars = await _db.Cars.Where(car => car.ReleaseTime == null).ToListAsync();
+        var activeCars = await _db.Cars
+            .Include(car => car.Owner)
+            .Where(car => car.ReleaseTime == null)
+            .ToListAsync();
         var recentReleasedCars = await _db.Cars
+            .Include(car => car.Owner)
             .Where(car => car.ReleaseTime != null)
             .OrderByDescending(car => car.Id)
             .Take(50)
             .ToListAsync();
 
         var spaces = await _db.ParkingSpaces
-            .Include(space => space.Cars)
+            .Include(space => space.Cars.Where(car => car.ReleaseTime == null))
             .OrderBy(space => space.Id)
             .ToListAsync();
+        var cashRegisterShift = await _parking.GetOpenCashRegisterShiftAsync();
 
         return PartialView("_Board", new ParkingBoardViewModel
         {
             SpaceMap = new ParkingSpaceMapViewModel
             {
+                ShowVehicleDetails = true,
                 Spaces = spaces.Select(space => new ParkingSpaceStatusViewModel
                 {
                     Id = space.Id,
                     IsOccupied = space.Current != null,
                     IsVip = space.Current?.IsVip == true,
-                    LicensePlate = space.Current?.Vehicle,
-                    VehicleModel = space.Current?.Model
+                    Vehicle = space.Current?.Vehicle,
+                    Model = space.Current?.Model
                 }).ToList()
             },
-            Cars = activeCars.Concat(recentReleasedCars).OrderByDescending(car => car.Id).ToList()
+            Cars = activeCars.Concat(recentReleasedCars).OrderByDescending(car => car.Id).ToList(),
+            CashRegisterShift = cashRegisterShift
         });
+    }
+
+    [Authorize(Roles = IdentitySeeder.AdministratorRole)]
+    [HttpGet]
+    public async Task<IActionResult> CashReport(int? id)
+    {
+        CashRegisterShift? shift;
+        if (id.HasValue)
+        {
+            shift = await _db.CashRegisterShifts
+                .Include(registerShift => registerShift.Payments.OrderBy(payment => payment.PaidAt))
+                .FirstOrDefaultAsync(registerShift => registerShift.Id == id.Value);
+            if (shift == null)
+            {
+                return NotFound();
+            }
+        }
+        else
+        {
+            var openShift = await _parking.GetOpenCashRegisterShiftAsync();
+            shift = await _db.CashRegisterShifts
+                .Include(registerShift => registerShift.Payments.OrderBy(payment => payment.PaidAt))
+                .FirstAsync(registerShift => registerShift.Id == openShift.Id);
+        }
+
+        var previousShifts = await _db.CashRegisterShifts
+            .Where(registerShift => registerShift.ClosedAt != null)
+            .OrderByDescending(registerShift => registerShift.ClosedAt)
+            .Take(20)
+            .ToListAsync();
+
+        return View(new CashRegisterViewModel
+        {
+            Shift = shift,
+            PreviousShifts = previousShifts,
+            CanReset = !shift.ClosedAt.HasValue
+        });
+    }
+
+    [Authorize(Roles = IdentitySeeder.AdministratorRole)]
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResetCashRegister()
+    {
+        await _parking.ResetCashRegisterAsync();
+        TempData["Ok"] = "Cash register reset. The previous report has been saved.";
+        return RedirectToAction(nameof(CashReport));
     }
 
     [Authorize(Roles = IdentitySeeder.AdministratorRole)]
@@ -144,7 +238,9 @@ public class ParkingController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        var (isSuccessful, message) = await _parking.CheckOutAsync(id, simMinutes);
+        // The simulated duration is a testing aid; it must not affect real prices in production.
+        var effectiveMinutes = _environment.IsDevelopment() ? simMinutes : null;
+        var (isSuccessful, message) = await _parking.CheckOutAsync(id, effectiveMinutes);
         TempData[isSuccessful ? "Ok" : "Err"] = message;
         return RedirectToAction(nameof(Index));
     }

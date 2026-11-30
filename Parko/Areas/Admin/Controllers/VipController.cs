@@ -14,7 +14,9 @@ public class VipController : Controller
     private readonly ParkoDbContext _db;
     private readonly ParkingService _parking;
 
-    public VipController(ParkoDbContext db, ParkingService parking)
+    public VipController(
+        ParkoDbContext db,
+        ParkingService parking)
     {
         _db = db;
         _parking = parking;
