@@ -1,0 +1,116 @@
+@model CashRegisterViewModel
+@{
+    ViewData["Title"] = "Cash report";
+}
+
+<div class="container py-4">
+    @if (TempData["Ok"] is string successMessage)
+    {
+        <div class="alert alert-success" role="status">@successMessage</div>
+    }
+
+    <div class="card border-0 shadow-sm mx-auto" style="max-width: 760px;">
+        <div class="card-body p-4 p-md-5">
+            <div class="d-flex justify-content-between align-items-start gap-3 mb-4">
+                <div>
+                    <h1 class="h3 mb-1">Parko — Cash receipt</h1>
+                    <div class="text-secondary">Report #@Model.Shift.Id</div>
+                </div>
+                <button type="button" class="btn btn-outline-secondary no-print" onclick="window.print()">Print</button>
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-between gap-2 border-bottom pb-3 mb-3">
+                <span>From: @Model.Shift.StartedAt.ToString("g")</span>
+                <span>To: @(Model.Shift.ClosedAt?.ToString("g") ?? "Current")</span>
+            </div>
+
+            @if (Model.Shift.Payments.Count == 0)
+            {
+                <p class="text-secondary">No checkout payments have been recorded in this report.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead>
+                            <tr>
+                                <th>Paid at</th>
+                                <th>License plate</th>
+                                <th>Model</th>
+                                <th>User</th>
+                                <th class="text-end">Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var payment in Model.Shift.Payments)
+                            {
+                                <tr>
+                                    <td>@payment.PaidAt.ToString("g")</td>
+                                    <td>@payment.Vehicle</td>
+                                    <td>@payment.Model</td>
+                                    <td>@(payment.UserName ?? "—")</td>
+                                    <td class="text-end">@payment.Amount.ToString("F2") €</td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr class="fw-bold">
+                                <td colspan="4">Total (@Model.Shift.Payments.Count payments)</td>
+                                <td class="text-end">@Model.Shift.Total.ToString("F2") €</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            }
+
+            <div class="border-top pt-3 d-flex justify-content-between fw-bold fs-5">
+                <span>Cash register total</span>
+                <span>@Model.Shift.Total.ToString("F2") €</span>
+            </div>
+
+            @if (Model.CanReset)
+            {
+                <form asp-action="ResetCashRegister" method="post" class="mt-4 no-print"
+                      onsubmit="return confirm('Close this report and reset the cash register? The report will be saved.');">
+                    <button type="submit" class="btn btn-danger">Save report and reset cash register</button>
+                </form>
+            }
+            else
+            {
+                <div class="alert alert-info mt-4 no-print">This report has been closed and saved.</div>
+            }
+        </div>
+    </div>
+
+    @if (Model.PreviousShifts.Count > 0)
+    {
+        <div class="card border-0 shadow-sm mx-auto mt-4 no-print" style="max-width: 760px;">
+            <div class="card-body">
+                <h2 class="h5">Previous reports</h2>
+                <div class="list-group list-group-flush">
+                    @foreach (var previousShift in Model.PreviousShifts)
+                    {
+                        <a asp-action="CashReport" asp-route-id="@previousShift.Id"
+                           class="list-group-item list-group-item-action d-flex justify-content-between gap-3">
+                            <span>Report #@previousShift.Id — @previousShift.StartedAt.ToString("g") to @previousShift.ClosedAt?.ToString("g")</span>
+                            <strong>@previousShift.Total.ToString("F2") €</strong>
+                        </a>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<style>
+    @@media print {
+        nav, .no-print {
+            display: none !important;
+        }
+
+        .card {
+            box-shadow: none !important;
+            border: 0 !important;
+        }
+    }
+</style>

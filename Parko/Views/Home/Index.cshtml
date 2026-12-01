@@ -4,6 +4,58 @@
     ViewData["MainClass"] = "container-fluid p-0";
 }
 
+<style>
+    .home-guide .accordion-item {
+        border: 0;
+        background: transparent;
+        margin-bottom: 0.5rem;
+    }
+
+    .home-guide .accordion-button {
+        gap: 0.75rem;
+        border: 1px solid rgba(255, 255, 255, 0.9);
+        border-radius: 0.375rem !important;
+        background: rgba(25, 105, 220, 0.55);
+        color: #fff;
+        box-shadow: none;
+    }
+
+    .home-guide .accordion-button:not(.collapsed) {
+        background: rgba(25, 105, 220, 0.75);
+        color: #fff;
+    }
+
+    .home-guide .accordion-button::after {
+        width: auto;
+        height: auto;
+        margin-left: auto;
+        background-image: none;
+        content: "+";
+        color: #fff;
+        font-size: 1.4rem;
+        line-height: 1;
+    }
+
+    .home-guide .accordion-button:not(.collapsed)::after {
+        background-image: none;
+        content: "−";
+        transform: none;
+    }
+
+    .home-guide .accordion-body {
+        margin-top: 0.5rem;
+        border-radius: 0.375rem;
+        background: rgba(0, 64, 150, 0.65);
+        color: #fff;
+    }
+
+    .home-guide .accordion-body p:last-child,
+    .home-guide .accordion-body ol:last-child,
+    .home-guide .accordion-body ul:last-child {
+        margin-bottom: 0;
+    }
+</style>
+
 <section class="position-relative d-flex align-items-center min-vh-100 overflow-hidden bg-dark text-white">
     <img src="~/images/parking-hero.jpg" alt="" class="position-absolute top-0 start-0 w-100 h-100 object-fit-cover">
     <div class="position-absolute top-0 start-0 w-100 h-100 bg-dark bg-opacity-50"></div>
@@ -75,76 +127,103 @@
             </div>
 
             <aside class="col-12 col-lg-3">
-                <div class="rounded-4 bg-primary bg-opacity-75 p-3 p-xl-4 shadow">
-                    <div class="d-grid gap-2" id="homeGuideMenu">
-                        <div>
-                            <button class="btn btn-outline-light w-100 text-start d-flex align-items-center gap-3"
-                                    type="button" data-bs-toggle="collapse" data-bs-target="#vehicleRegistrationGuide"
-                                    aria-expanded="false" aria-controls="vehicleRegistrationGuide">
-                                <span class="fs-3" aria-hidden="true">🚘</span>
-                                <span class="fw-semibold">Vehicle registration</span>
-                            </button>
-                            <div class="collapse" id="vehicleRegistrationGuide" data-bs-parent="#homeGuideMenu">
-                                <div class="rounded-3 bg-dark bg-opacity-25 p-3 mt-2 small">
-                                    <ol class="mb-0 ps-3">
-                                        <li>Select <strong>Register</strong> and complete the account form.</li>
-                                        <li>Log in with your account.</li>
-                                        <li>Open <strong>Parking spaces</strong>, choose an available space, enter your license plate and vehicle model, then select <strong>Park vehicle</strong>.</li>
+                <div class="home-guide rounded-4 bg-primary bg-opacity-75 p-3 p-xl-4 shadow">
+                    <div class="accordion" id="homeGuide">
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="guide-registration-heading">
+                                <button class="accordion-button" type="button" data-bs-toggle="collapse"
+                                        data-bs-target="#guide-registration" aria-expanded="true"
+                                        aria-controls="guide-registration">
+                                    <span aria-hidden="true">🚘</span>
+                                    <span class="fw-semibold">Vehicle registration</span>
+                                </button>
+                            </h2>
+                            <div id="guide-registration" class="accordion-collapse collapse show"
+                                 aria-labelledby="guide-registration-heading" data-bs-parent="#homeGuide">
+                                <div class="accordion-body">
+                                    <ol class="ps-3">
+                                        <li>Select <strong>Register</strong> and complete the form to create your user account.</li>
+                                        <li>Sign in using <strong>Log in</strong>.</li>
+                                        <li>Open <strong>Parking spaces</strong>, choose an available space, and enter your vehicle's license plate and model.</li>
+                                        <li>Select <strong>Park vehicle</strong> to register your vehicle in the chosen space.</li>
                                     </ol>
-                                    <p class="mb-0 mt-2">Administrators can register vehicles from the Admin dashboard.</p>
+                                    <p>If you need help, administrators can register vehicles from the Admin dashboard.</p>
                                 </div>
                             </div>
                         </div>
-                        <div>
-                            <button class="btn btn-outline-light w-100 text-start d-flex align-items-center gap-3"
-                                    type="button" data-bs-toggle="collapse" data-bs-target="#parkingGuide"
-                                    aria-expanded="false" aria-controls="parkingGuide">
-                                <span class="fs-3" aria-hidden="true">🅿️</span>
-                                <span class="fw-semibold">Parking space management</span>
-                            </button>
-                            <div class="collapse" id="parkingGuide" data-bs-parent="#homeGuideMenu">
-                                <div class="rounded-3 bg-dark bg-opacity-25 p-3 mt-2 small">
-                                    <p class="mb-2"><strong class="text-success">Green:</strong> available. <strong class="text-danger">Red:</strong> occupied. <strong class="text-warning">Yellow:</strong> VIP.</p>
-                                    <p class="mb-0">Choose an available space to park. Occupied spaces cannot be selected.</p>
+
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="guide-spaces-heading">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                        data-bs-target="#guide-spaces" aria-expanded="false" aria-controls="guide-spaces">
+                                    <span aria-hidden="true">🅿️</span>
+                                    <span class="fw-semibold">Parking space management</span>
+                                </button>
+                            </h2>
+                            <div id="guide-spaces" class="accordion-collapse collapse"
+                                 aria-labelledby="guide-spaces-heading" data-bs-parent="#homeGuide">
+                                <div class="accordion-body">
+                                    <p>The parking map shows all 100 spaces. Green spaces are available, red spaces are occupied, and yellow spaces are occupied by VIP vehicles.</p>
+                                    <p>Select a green space on the map or from the space list before parking. Occupied spaces cannot be selected.</p>
                                 </div>
                             </div>
                         </div>
-                        <div>
-                            <button class="btn btn-outline-light w-100 text-start d-flex align-items-center gap-3"
-                                    type="button" data-bs-toggle="collapse" data-bs-target="#timePriceGuide"
-                                    aria-expanded="false" aria-controls="timePriceGuide">
-                                <span class="fs-3" aria-hidden="true">⏱️</span>
-                                <span class="fw-semibold">Time and price tracking</span>
-                            </button>
-                            <div class="collapse" id="timePriceGuide" data-bs-parent="#homeGuideMenu">
-                                <div class="rounded-3 bg-dark bg-opacity-25 p-3 mt-2 small">
-                                    <p class="mb-0">Parking time is measured from vehicle entry to check-out. The final price is calculated at check-out. Administrators can review entry time, exit time, duration, and price in the dashboard.</p>
+
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="guide-time-heading">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                        data-bs-target="#guide-time" aria-expanded="false" aria-controls="guide-time">
+                                    <span aria-hidden="true">⏱️</span>
+                                    <span class="fw-semibold">Time and price tracking</span>
+                                </button>
+                            </h2>
+                            <div id="guide-time" class="accordion-collapse collapse"
+                                 aria-labelledby="guide-time-heading" data-bs-parent="#homeGuide">
+                                <div class="accordion-body">
+                                    <p>The system records when a vehicle enters and leaves and calculates the parking fee at checkout.</p>
+                                    <p>The first 15 minutes are free. Standard rates are €1.20 per hour for the first 6 billable hours, €1.00 per hour for the next 6, then €12.00 per day. VIP parking is €1.20 per hour when no VIP point is used.</p>
+                                    <p>After paying, you have 10 minutes to leave the parking lot.</p>
                                 </div>
                             </div>
                         </div>
-                        <div>
-                            <button class="btn btn-outline-light w-100 text-start d-flex align-items-center gap-3"
-                                    type="button" data-bs-toggle="collapse" data-bs-target="#vipGuide"
-                                    aria-expanded="false" aria-controls="vipGuide">
-                                <span class="fs-3" aria-hidden="true">⭐</span>
-                                <span class="fw-semibold">VIP cards and points</span>
-                            </button>
-                            <div class="collapse" id="vipGuide" data-bs-parent="#homeGuideMenu">
-                                <div class="rounded-3 bg-dark bg-opacity-25 p-3 mt-2 small">
-                                    <p class="mb-0">VIP vehicles are recognized by their registered license plate. VIP pricing applies automatically, and an available point can cover one parking stay.</p>
+
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="guide-vip-heading">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                        data-bs-target="#guide-vip" aria-expanded="false" aria-controls="guide-vip">
+                                    <span aria-hidden="true">⭐</span>
+                                    <span class="fw-semibold">VIP cards and points</span>
+                                </button>
+                            </h2>
+                            <div id="guide-vip" class="accordion-collapse collapse"
+                                 aria-labelledby="guide-vip-heading" data-bs-parent="#homeGuide">
+                                <div class="accordion-body">
+                                    <p>Administrators manage VIP clients and their registered vehicles. Points are added on the first day of each month:</p>
+                                    <ul>
+                                        <li><strong>Basic</strong> – 40 points</li>
+                                        <li><strong>Standard</strong> – 60 points</li>
+                                        <li><strong>Premium</strong> – 80 points</li>
+                                        <li><strong>No limit</strong> – unlimited plan</li>
+                                    </ul>
+                                    <p>One point is used for each VIP vehicle parking visit. If no points are available, the VIP hourly rate applies.</p>
+                                    <p>For plan prices and terms, contact the parking administrator at <a class="link-light fw-semibold" href="tel:+359878770011">0878 770011</a>.</p>
                                 </div>
                             </div>
                         </div>
-                        <div>
-                            <button class="btn btn-outline-light w-100 text-start d-flex align-items-center gap-3"
-                                    type="button" data-bs-toggle="collapse" data-bs-target="#securityGuide"
-                                    aria-expanded="false" aria-controls="securityGuide">
-                                <span class="fs-3" aria-hidden="true">🛡️</span>
-                                <span class="fw-semibold">Security and control</span>
-                            </button>
-                            <div class="collapse" id="securityGuide" data-bs-parent="#homeGuideMenu">
-                                <div class="rounded-3 bg-dark bg-opacity-25 p-3 mt-2 small">
-                                    <p class="mb-0">If there is a problem, contact the parking operator on site or call <a class="link-light fw-semibold" href="tel:08777400">0877 7400</a>.</p>
+
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="guide-security-heading">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                        data-bs-target="#guide-security" aria-expanded="false" aria-controls="guide-security">
+                                    <span aria-hidden="true">🛡️</span>
+                                    <span class="fw-semibold">Security and control</span>
+                                </button>
+                            </h2>
+                            <div id="guide-security" class="accordion-collapse collapse"
+                                 aria-labelledby="guide-security-heading" data-bs-parent="#homeGuide">
+                                <div class="accordion-body">
+                                    <p>Each customer uses a personal account to register a vehicle. Only administrators can check vehicles in and out, manage user accounts, and update VIP records.</p>
+                                    <p>If you have a problem, call <a class="link-light fw-semibold" href="tel:+359878770011">0878 770011</a> or ask the parking administrator for help.</p>
                                 </div>
                             </div>
                         </div>

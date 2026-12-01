@@ -16,5 +16,7 @@ public class ParkingDashboardViewModel
 
     public CheckInViewModel AdminCheckIn { get; set; } = new();
 
+    public List<Car> MyCars { get; set; } = [];
+
     public bool IsAdmin { get; set; }
 }

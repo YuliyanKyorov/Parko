@@ -8,7 +8,7 @@ public class ParkingSpaceStatusViewModel
 
     public bool IsVip { get; set; }
 
-    public string? LicensePlate { get; set; }
+    public string? Vehicle { get; set; }
 
-    public string? VehicleModel { get; set; }
+    public string? Model { get; set; }
 }
