@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Parko.Data;
 using Parko.Models;
 
 namespace Parko.Services;
@@ -7,9 +8,11 @@ namespace Parko.Services;
 public class UserManagementService : IUserManagementService
 {
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly ParkoDbContext _db;
 
-    public UserManagementService(UserManager<ApplicationUser> userManager)
+    public UserManagementService(UserManager<ApplicationUser> userManager, ParkoDbContext db)
     {
+        _db = db;
         _userManager = userManager;
     }
 
@@ -46,6 +49,11 @@ public class UserManagementService : IUserManagementService
         if (await _userManager.IsInRoleAsync(user, IdentitySeeder.AdministratorRole))
         {
             return UserDeletionResult.Administrator;
+        }
+
+        if (await _db.Cars.AnyAsync(car => car.OwnerUserId == userId && car.ReleaseTime == null))
+        {
+            return UserDeletionResult.CarStillParked;
         }
 
         var result = await _userManager.DeleteAsync(user);

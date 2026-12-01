@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Parko.Data;
 using Parko.Models;
 
 namespace Parko.Services;
@@ -7,11 +9,14 @@ public class AccountService : IAccountService
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
+    private readonly ParkoDbContext _db;
 
     public AccountService(
         UserManager<ApplicationUser> userManager,
-        SignInManager<ApplicationUser> signInManager)
+        SignInManager<ApplicationUser> signInManager,
+        ParkoDbContext db)
     {
+        _db = db;
         _userManager = userManager;
         _signInManager = signInManager;
     }
@@ -111,6 +116,11 @@ public class AccountService : IAccountService
             return AccountClosureResult.InvalidPassword;
         }
 
+        if (await _db.Cars.AnyAsync(car => car.OwnerUserId == userId && car.ReleaseTime == null))
+        {
+            return AccountClosureResult.CarStillParked;
+        }
+
         var result = await _userManager.DeleteAsync(user);
         if (!result.Succeeded)
         {
@@ -128,5 +138,6 @@ public enum AccountClosureResult
     NotFound,
     Administrator,
     InvalidPassword,
+    CarStillParked,
     Failed
 }

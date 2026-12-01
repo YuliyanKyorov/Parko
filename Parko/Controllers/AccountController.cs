@@ -125,6 +125,7 @@ public class AccountController : Controller
         {
             AccountClosureResult.InvalidPassword => "The password is incorrect.",
             AccountClosureResult.Administrator => "Administrator accounts cannot be closed from this page.",
+            AccountClosureResult.CarStillParked => "Your vehicle is still parked. Ask an administrator to check it out before closing the account.",
             AccountClosureResult.NotFound => "Your account could not be found.",
             _ => "Your account could not be closed."
         });

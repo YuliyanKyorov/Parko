@@ -29,6 +29,7 @@ public class UsersController : Controller
         {
             UserDeletionResult.Deleted => "User account deleted.",
             UserDeletionResult.NotFound => "User account not found.",
+            UserDeletionResult.CarStillParked => "The user's vehicle is still parked. Check it out first.",
             UserDeletionResult.Administrator => "Administrator accounts cannot be deleted here.",
             _ => "The user account could not be deleted."
         };

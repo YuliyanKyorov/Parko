@@ -26,10 +26,6 @@ public class ParkingController : Controller
     {
         var isAdmin = User.IsInRole(IdentitySeeder.AdministratorRole);
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!isAdmin && !string.IsNullOrWhiteSpace(userId))
-        {
-            await _parking.TrimCompletedHistoryAsync(userId);
-        }
 
         var parkingSpaces = await _db.ParkingSpaces
             .OrderBy(space => space.Id)

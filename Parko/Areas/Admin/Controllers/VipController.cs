@@ -62,21 +62,21 @@ public class VipController : Controller
 
         var client = new Client
         {
-            FirstName = input.FirstName,
-            LastName = input.LastName,
-            Address = input.Address,
-            City = input.City,
-            Country = input.Country,
-            Phone = input.Phone,
-            Email = input.Email,
+            FirstName = input.FirstName.Trim(),
+            LastName = input.LastName.Trim(),
+            Address = input.Address.Trim(),
+            City = input.City.Trim(),
+            Country = input.Country.Trim(),
+            Phone = input.Phone.Trim(),
+            Email = input.Email.Trim(),
             VipPoint = new VipPoint()
         };
 
         client.VipCarRecords.Add(new VipCarRecord
         {
             Vehicle = plate,
-            Model = input.Model,
-            Color = input.Color,
+            Model = input.Model.Trim(),
+            Color = input.Color.Trim(),
             Year = input.Year
         });
 

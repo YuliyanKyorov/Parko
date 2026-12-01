@@ -14,5 +14,6 @@ public enum UserDeletionResult
     Deleted,
     NotFound,
     Administrator,
+    CarStillParked,
     Failed
 }
