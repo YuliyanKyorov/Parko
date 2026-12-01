@@ -202,9 +202,65 @@ public class ParkingController : Controller
             city = client.City,
             country = client.Country,
             phone = client.Phone,
-            points = client.VipPoint?.Points,
+            points = client.VipPoint?.TotalAvailablePoints,
+            subscriptionPoints = client.VipPoint?.Points,
+            addedPoints = client.VipPoint?.AddedPoints,
             days = client.VipPoint?.ChargingDays
         });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> LookupVipModel(string plate)
+    {
+        var normalizedPlate = ParkingService.NormalizePlate(plate);
+        if (!ParkingService.IsValidPlate(normalizedPlate))
+        {
+            return Json(new { vip = false });
+        }
+
+        var model = await _db.VipCarRecords
+            .Where(record => record.Vehicle == normalizedPlate)
+            .Select(record => record.Model)
+            .FirstOrDefaultAsync();
+
+        return model == null
+            ? Json(new { vip = false })
+            : Json(new { vip = true, model });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> MyParkingStatus()
+    {
+        if (User.IsInRole(IdentitySeeder.AdministratorRole))
+        {
+            return Forbid();
+        }
+
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (userId == null)
+        {
+            return Challenge();
+        }
+
+        var status = await _db.Cars
+            .Where(car => car.OwnerUserId == userId && car.ReleaseTime == null)
+            .OrderBy(car => car.Id)
+            .Select(car => new
+            {
+                car.Id,
+                car.IsVip,
+                VipExitRequested = car.VipExitRequestedAt != null,
+                VipBarrierOpened = car.VipBarrierOpenedAt != null,
+                PaymentRequested = car.PaymentRequestedAt != null,
+                PaymentApproved = car.PaymentApprovedAt != null,
+                PaymentRejected = car.PaymentRejectedAt != null,
+                PaymentCompleted = car.PaymentCompletedAt != null,
+                PaymentBarrierOpened = car.PaymentBarrierOpenedAt != null,
+                PaymentMethod = car.PaymentRequestMethod
+            })
+            .ToListAsync();
+
+        return Json(status);
     }
 
     [Authorize(Roles = IdentitySeeder.AdministratorRole)]
@@ -237,6 +293,165 @@ public class ParkingController : Controller
         // The simulated duration is a testing aid; it must not affect real prices in production.
         var effectiveMinutes = _environment.IsDevelopment() ? simMinutes : null;
         var (isSuccessful, message) = await _parking.CheckOutAsync(id, effectiveMinutes);
+        TempData[isSuccessful ? "Ok" : "Err"] = message;
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> RequestVipExit(int id)
+    {
+        if (User.IsInRole(IdentitySeeder.AdministratorRole))
+        {
+            return Forbid();
+        }
+
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (userId == null)
+        {
+            return Challenge();
+        }
+
+        var (isSuccessful, message) = await _parking.RequestVipExitAsync(id, userId);
+        TempData[isSuccessful ? "Ok" : "Err"] = message;
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> RequestPayment(int id, string method)
+    {
+        if (User.IsInRole(IdentitySeeder.AdministratorRole))
+        {
+            return Forbid();
+        }
+
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (userId == null)
+        {
+            return Challenge();
+        }
+
+        var (isSuccessful, message) = await _parking.RequestPaymentAsync(id, userId, method);
+        TempData[isSuccessful ? "Ok" : "Err"] = message;
+        return RedirectToAction(nameof(Index));
+    }
+
+    [Authorize(Roles = IdentitySeeder.AdministratorRole)]
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ApprovePaymentRequest(int id)
+    {
+        var (isSuccessful, message) = await _parking.ApprovePaymentRequestAsync(id);
+        TempData[isSuccessful ? "Ok" : "Err"] = message;
+        return RedirectToAction(nameof(Index));
+    }
+
+    [Authorize(Roles = IdentitySeeder.AdministratorRole)]
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> RejectPaymentRequest(int id)
+    {
+        var (isSuccessful, message) = await _parking.RejectPaymentRequestAsync(id);
+        TempData[isSuccessful ? "Ok" : "Err"] = message;
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CancelPaymentRequest(int id)
+    {
+        if (User.IsInRole(IdentitySeeder.AdministratorRole))
+        {
+            return Forbid();
+        }
+
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (userId == null)
+        {
+            return Challenge();
+        }
+
+        var (isSuccessful, message) = await _parking.CancelPaymentRequestAsync(id, userId);
+        TempData[isSuccessful ? "Ok" : "Err"] = message;
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ConfirmPayment(int id)
+    {
+        if (User.IsInRole(IdentitySeeder.AdministratorRole))
+        {
+            return Forbid();
+        }
+
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (userId == null)
+        {
+            return Challenge();
+        }
+
+        var (isSuccessful, message) = await _parking.ConfirmPaymentAsync(id, userId);
+        TempData[isSuccessful ? "Ok" : "Err"] = message;
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> AcknowledgePaymentRejection(int id)
+    {
+        if (User.IsInRole(IdentitySeeder.AdministratorRole))
+        {
+            return Forbid();
+        }
+
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (userId == null)
+        {
+            return Challenge();
+        }
+
+        var (isSuccessful, message) = await _parking.AcknowledgePaymentRejectionAsync(id, userId);
+        TempData[isSuccessful ? "Ok" : "Err"] = message;
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> OpenPaymentBarrier(int id)
+    {
+        if (User.IsInRole(IdentitySeeder.AdministratorRole))
+        {
+            return Forbid();
+        }
+
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (userId == null)
+        {
+            return Challenge();
+        }
+
+        var (isSuccessful, message) = await _parking.OpenPaymentBarrierAsync(id, userId);
+        TempData[isSuccessful ? "Ok" : "Err"] = message;
+        return RedirectToAction(nameof(Index));
+    }
+
+    [Authorize(Roles = IdentitySeeder.AdministratorRole)]
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ClosePaymentBarrier(int id)
+    {
+        var (isSuccessful, message) = await _parking.ClosePaymentBarrierAsync(id);
+        TempData[isSuccessful ? "Ok" : "Err"] = message;
+        return RedirectToAction(nameof(Index));
+    }
+
+    [Authorize(Roles = IdentitySeeder.AdministratorRole)]
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> OpenVipBarrier(int id)
+    {
+        var (isSuccessful, message) = await _parking.OpenVipBarrierAsync(id);
+        TempData[isSuccessful ? "Ok" : "Err"] = message;
+        return RedirectToAction(nameof(Index));
+    }
+
+    [Authorize(Roles = IdentitySeeder.AdministratorRole)]
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CloseVipBarrier(int id)
+    {
+        var (isSuccessful, message) = await _parking.CloseVipBarrierAsync(id);
         TempData[isSuccessful ? "Ok" : "Err"] = message;
         return RedirectToAction(nameof(Index));
     }

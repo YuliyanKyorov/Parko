@@ -16,5 +16,7 @@ public class CashRegisterPayment
 
     public decimal Amount { get; set; }
 
+    public string PaymentMethod { get; set; } = "CASH";
+
     public DateTime PaidAt { get; set; }
 }

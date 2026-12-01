@@ -32,9 +32,14 @@ namespace Parko.Data
             modelBuilder.Entity<Car>().Property(c => c.Price).HasColumnType("decimal(8,2)");
             modelBuilder.Entity<CashRegisterShift>().Property(shift => shift.Total).HasColumnType("decimal(12,2)");
             modelBuilder.Entity<CashRegisterPayment>().Property(payment => payment.Amount).HasColumnType("decimal(8,2)");
+            modelBuilder.Entity<Car>().Property(car => car.PaymentQuote).HasColumnType("decimal(8,2)");
             modelBuilder.Entity<CashRegisterPayment>().Property(payment => payment.Vehicle).HasMaxLength(12);
             modelBuilder.Entity<CashRegisterPayment>().Property(payment => payment.Model).HasMaxLength(100);
             modelBuilder.Entity<CashRegisterPayment>().Property(payment => payment.UserName).HasMaxLength(256);
+            modelBuilder.Entity<CashRegisterPayment>().Property(payment => payment.PaymentMethod)
+                .HasMaxLength(16)
+                .HasDefaultValue("CASH");
+            modelBuilder.Entity<Car>().Property(car => car.PaymentRequestMethod).HasMaxLength(8);
             modelBuilder.Entity<CashRegisterPayment>()
                 .HasOne(payment => payment.CashRegisterShift)
                 .WithMany(shift => shift.Payments)
@@ -55,8 +60,15 @@ namespace Parko.Data
                 .ToTable(table => table.HasCheckConstraint(
                     "CK_ParkingSpaces_Id_Range", "[Id] >= 1 AND [Id] <= 100"));
             modelBuilder.Entity<VipPoint>()
-                .ToTable(table => table.HasCheckConstraint(
-                    "CK_VipPoints_Points_Range", "[Points] >= 0 AND [Points] <= 40"));
+                .ToTable(table =>
+                {
+                    table.HasCheckConstraint(
+                        "CK_VipPoints_Points_Range", "[Points] >= 0 AND [Points] <= 80");
+                    table.HasCheckConstraint(
+                        "CK_VipPoints_AddedPoints_NonNegative", "[AddedPoints] >= 0");
+                    table.HasCheckConstraint(
+                        "CK_VipPoints_Plan_Allowed", "[Plan] IN (40, 60, 80)");
+                });
             modelBuilder.Entity<VipCarRecord>()
                 .ToTable(table => table.HasCheckConstraint(
                     "CK_VipCarRecords_Year_Range", "[Year] >= 1950 AND [Year] <= 2100"));

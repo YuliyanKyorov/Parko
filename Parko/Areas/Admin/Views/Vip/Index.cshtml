@@ -40,7 +40,9 @@
                                 }
                                 else
                                 {
-                                    <span>@client.VipPoint.Points / @VipPoint.MonthlyPoints</span><br />
+                                    <span><strong>VIP @client.VipPoint.PlanAllowance</strong></span><br />
+                                    <span>Monthly: @client.VipPoint.Points / @client.VipPoint.PlanAllowance</span><br />
+                                    <span>VIP Adding: @client.VipPoint.AddedPoints</span><br />
                                     <small class="text-secondary">@client.VipPoint.ChargingDays days until reset</small>
                                 }
                             </td>
@@ -65,11 +67,11 @@
                             <td>
                                 <div class="d-flex flex-column gap-2 align-items-start">
                                     <a asp-action="EditClient" asp-route-id="@client.Id" class="btn btn-outline-primary btn-sm">Edit client / points</a>
-                                    @if (client.VipPoint is not null)
+                                    @if (client.VipPoint is not null && client.VipPoint.AddedPoints > 0)
                                     {
                                         <form asp-action="DeletePoints" asp-route-clientId="@client.Id" method="post"
-                                              onsubmit="return confirm('Delete this client’s VIP points?');">
-                                            <button type="submit" class="btn btn-outline-warning btn-sm">Delete points</button>
+                                              onsubmit="return confirm('Delete this client’s permanent VIP Adding points?');">
+                                            <button type="submit" class="btn btn-outline-warning btn-sm">Delete VIP Adding points</button>
                                         </form>
                                     }
                                     <form asp-action="DeleteClient" asp-route-id="@client.Id" method="post"

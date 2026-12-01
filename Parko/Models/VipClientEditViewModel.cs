@@ -27,6 +27,13 @@ public class VipClientEditViewModel
     [Required, StringLength(254), EmailAddress]
     public string Email { get; set; } = "";
 
-    [Range(0, VipPoint.MonthlyPoints)]
-    public int Points { get; set; }
+    [EnumDataType(typeof(VipSubscriptionPlan))]
+    public VipSubscriptionPlan Plan { get; set; } = VipSubscriptionPlan.Vip40;
+
+    public int CurrentMonthlyPoints { get; set; }
+
+    public int CurrentAddedPoints { get; set; }
+
+    [Range(0, 1_000_000)]
+    public int AdditionalPointsToAdd { get; set; }
 }

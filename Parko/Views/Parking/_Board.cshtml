@@ -52,18 +52,88 @@
                 <td>@c.EntryTime</td>
                 <td>@c.ReleaseTime</td>
                 <td>@(c.Owner?.UserName ?? "—")</td>
-                <td>@(c.UsedPoint ? "1 VIP" : c.Price.HasValue ? c.Price.Value.ToString("F2") + " €" : "")</td>
+                <td>@(c.ReleaseTime == null && c.IsVip ? "VIP" : c.UsedPoint ? "1 VIP" : c.Price.HasValue ? c.Price.Value.ToString("F2") + " €" : "")</td>
                 <td>
                     @if (c.ReleaseTime == null)
                     {
-                        <form asp-controller="Parking" asp-action="CheckOut" method="post" class="d-flex gap-2">
-                            <input type="hidden" name="id" value="@c.Id">
-                            @if (HostEnvironment.EnvironmentName == "Development")
+                        if (c.IsVip && !string.IsNullOrWhiteSpace(c.OwnerUserId))
+                        {
+                            if (!c.VipExitRequestedAt.HasValue)
                             {
-                                <input name="simMinutes" class="form-control form-control-sm" type="number" min="0" max="2147483647" placeholder="Minutes (test)" aria-label="Test duration in minutes">
+                                <span class="text-secondary">Waiting for customer exit request</span>
                             }
-                            <button type="submit" class="btn btn-primary btn-sm text-nowrap">Check out</button>
-                        </form>
+                            else if (!c.VipBarrierOpenedAt.HasValue)
+                            {
+                                <form asp-controller="Parking" asp-action="OpenVipBarrier" method="post">
+                                    <input type="hidden" name="id" value="@c.Id">
+                                    <button type="submit" class="btn btn-warning btn-sm text-nowrap">Open barrier</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <form asp-controller="Parking" asp-action="CloseVipBarrier" method="post"
+                                      onsubmit="return confirm('Confirm the VIP vehicle has exited and close the barrier?');">
+                                    <input type="hidden" name="id" value="@c.Id">
+                                    <button type="submit" class="btn btn-success btn-sm text-nowrap">Close barrier</button>
+                                </form>
+                            }
+                        }
+                        else if (!c.IsVip && !string.IsNullOrWhiteSpace(c.OwnerUserId) && c.PaymentRequestedAt.HasValue)
+                        {
+                            if (c.PaymentRejectedAt.HasValue)
+                            {
+                                <span class="text-secondary">Transaction not completed — waiting for customer OK</span>
+                            }
+                            else if (c.PaymentCompletedAt.HasValue)
+                            {
+                                if (c.PaymentBarrierOpenedAt.HasValue)
+                                {
+                                    <form asp-controller="Parking" asp-action="ClosePaymentBarrier" method="post"
+                                          onsubmit="return confirm('Confirm the vehicle has exited and close the barrier?');">
+                                        <input type="hidden" name="id" value="@c.Id">
+                                        <button type="submit" class="btn btn-success btn-sm text-nowrap">Close barrier</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <span class="text-secondary">Payment completed — waiting for customer to open barrier</span>
+                                }
+                            }
+                            else if (c.PaymentApprovedAt.HasValue)
+                            {
+                                <span class="text-secondary">Awaiting customer confirmation: Deposit amount @c.PaymentQuote?.ToString("F2") €</span>
+                            }
+                            else
+                            {
+                                <div class="d-flex flex-column gap-1">
+                                    <div class="d-flex justify-content-between gap-3 small">
+                                        <span>@c.PaymentRequestMethod payment request</span>
+                                        <span>Deposit amount: @Parko.Services.ParkingService.Price((DateTime.Now - c.EntryTime).TotalMinutes).ToString("F2") €</span>
+                                    </div>
+                                    <div class="d-flex gap-2">
+                                        <form asp-controller="Parking" asp-action="ApprovePaymentRequest" method="post">
+                                            <input type="hidden" name="id" value="@c.Id">
+                                            <button type="submit" class="btn btn-primary btn-sm text-nowrap">Check out</button>
+                                        </form>
+                                        <form asp-controller="Parking" asp-action="RejectPaymentRequest" method="post">
+                                            <input type="hidden" name="id" value="@c.Id">
+                                            <button type="submit" class="btn btn-outline-secondary btn-sm">Exit</button>
+                                        </form>
+                                    </div>
+                                </div>
+                            }
+                        }
+                        else
+                        {
+                            <form asp-controller="Parking" asp-action="CheckOut" method="post" class="d-flex gap-2">
+                                <input type="hidden" name="id" value="@c.Id">
+                                @if (HostEnvironment.EnvironmentName == "Development")
+                                {
+                                    <input name="simMinutes" class="form-control form-control-sm" type="number" min="0" max="2147483647" placeholder="Minutes (test)" aria-label="Test duration in minutes">
+                                }
+                                <button type="submit" class="btn btn-primary btn-sm text-nowrap">Check out</button>
+                            </form>
+                        }
                     }
                     else
                     {

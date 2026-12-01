@@ -244,6 +244,28 @@ namespace Parko.Migrations
                     b.Property<int>("ParkingSpaceId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("PaymentApprovedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("PaymentBarrierOpenedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("PaymentCompletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal?>("PaymentQuote")
+                        .HasColumnType("decimal(8,2)");
+
+                    b.Property<DateTime?>("PaymentRejectedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("PaymentRequestMethod")
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)");
+
+                    b.Property<DateTime?>("PaymentRequestedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<decimal?>("Price")
                         .HasColumnType("decimal(8,2)");
 
@@ -256,6 +278,12 @@ namespace Parko.Migrations
                     b.Property<string>("Vehicle")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime?>("VipBarrierOpenedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("VipExitRequestedAt")
+                        .HasColumnType("datetime2");
 
                     b.HasKey("Id");
 
@@ -300,6 +328,13 @@ namespace Parko.Migrations
 
                     b.Property<DateTime>("PaidAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("PaymentMethod")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)")
+                        .HasDefaultValue("CASH");
 
                     b.Property<string>("UserName")
                         .HasMaxLength(256)
@@ -868,11 +903,17 @@ namespace Parko.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int>("AddedPoints")
+                        .HasColumnType("int");
+
                     b.Property<int>("ClientId")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("LastReset")
                         .HasColumnType("datetime2");
+
+                    b.Property<int>("Plan")
+                        .HasColumnType("int");
 
                     b.Property<int>("Points")
                         .HasColumnType("int");
@@ -884,7 +925,11 @@ namespace Parko.Migrations
 
                     b.ToTable("VipPoints", t =>
                         {
-                            t.HasCheckConstraint("CK_VipPoints_Points_Range", "[Points] >= 0 AND [Points] <= 40");
+                            t.HasCheckConstraint("CK_VipPoints_AddedPoints_NonNegative", "[AddedPoints] >= 0");
+
+                            t.HasCheckConstraint("CK_VipPoints_Plan_Allowed", "[Plan] IN (40, 60, 80)");
+
+                            t.HasCheckConstraint("CK_VipPoints_Points_Range", "[Points] >= 0 AND [Points] <= 80");
                         });
                 });
 

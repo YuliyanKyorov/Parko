@@ -19,6 +19,15 @@ namespace Parko.Models
         public ApplicationUser? Owner { get; set; }
         public bool IsVip { get; set; }
         public bool UsedPoint { get; set; }
+        public DateTime? VipExitRequestedAt { get; set; }
+        public DateTime? VipBarrierOpenedAt { get; set; }
+        public string? PaymentRequestMethod { get; set; }
+        public DateTime? PaymentRequestedAt { get; set; }
+        public DateTime? PaymentApprovedAt { get; set; }
+        public decimal? PaymentQuote { get; set; }
+        public DateTime? PaymentRejectedAt { get; set; }
+        public DateTime? PaymentCompletedAt { get; set; }
+        public DateTime? PaymentBarrierOpenedAt { get; set; }
 
     }
 }

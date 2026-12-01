@@ -121,24 +121,33 @@ public class VipController : Controller
             Country = client.Country,
             Phone = client.Phone,
             Email = client.Email,
-            Points = client.VipPoint?.Points ?? VipPoint.MonthlyPoints
+            Plan = client.VipPoint?.Plan ?? VipSubscriptionPlan.Vip40,
+            CurrentMonthlyPoints = client.VipPoint?.Points ?? (int)VipSubscriptionPlan.Vip40,
+            CurrentAddedPoints = client.VipPoint?.AddedPoints ?? 0
         });
     }
 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> EditClient(VipClientEditViewModel input)
     {
-        if (!ModelState.IsValid)
-        {
-            return View(input);
-        }
-
         var client = await _db.Clients
             .Include(existingClient => existingClient.VipPoint)
             .FirstOrDefaultAsync(existingClient => existingClient.Id == input.Id);
         if (client == null)
         {
             return NotFound();
+        }
+
+        if (client.VipPoint != null && input.AdditionalPointsToAdd > int.MaxValue - client.VipPoint.AddedPoints)
+        {
+            ModelState.AddModelError(nameof(input.AdditionalPointsToAdd), "The added points total is too large.");
+        }
+
+        if (!ModelState.IsValid)
+        {
+            input.CurrentMonthlyPoints = client.VipPoint?.Points ?? (int)input.Plan;
+            input.CurrentAddedPoints = client.VipPoint?.AddedPoints ?? 0;
+            return View(input);
         }
 
         client.FirstName = input.FirstName.Trim();
@@ -151,15 +160,30 @@ public class VipController : Controller
 
         if (client.VipPoint == null)
         {
-            client.VipPoint = new VipPoint { Points = input.Points };
+            client.VipPoint = new VipPoint
+            {
+                Plan = input.Plan,
+                Points = (int)input.Plan,
+                AddedPoints = input.AdditionalPointsToAdd,
+                LastReset = DateTime.Now
+            };
         }
         else
         {
-            client.VipPoint.Points = input.Points;
+            if (client.VipPoint.Plan != input.Plan)
+            {
+                client.VipPoint.Plan = input.Plan;
+                client.VipPoint.Points = (int)input.Plan;
+                client.VipPoint.LastReset = DateTime.Now;
+            }
+
+            client.VipPoint.AddedPoints += input.AdditionalPointsToAdd;
         }
 
         await _db.SaveChangesAsync();
-        TempData["Ok"] = "VIP client details and points updated.";
+        TempData["Ok"] = input.AdditionalPointsToAdd > 0
+            ? $"VIP client updated and {input.AdditionalPointsToAdd} permanent points added."
+            : "VIP client and subscription plan updated.";
         return RedirectToAction(nameof(Index));
     }
 
@@ -317,9 +341,9 @@ public class VipController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        _db.VipPoints.Remove(vipPoints);
+        vipPoints.AddedPoints = 0;
         await _db.SaveChangesAsync();
-        TempData["Ok"] = "VIP points deleted. They can be initialized again by editing the client.";
+        TempData["Ok"] = "Permanent VIP Adding points deleted. The monthly subscription balance was kept.";
         return RedirectToAction(nameof(Index));
     }
 

@@ -38,6 +38,7 @@
                                 <th>License plate</th>
                                 <th>Model</th>
                                 <th>User</th>
+                                <th>Method</th>
                                 <th class="text-end">Amount</th>
                             </tr>
                         </thead>
@@ -49,13 +50,14 @@
                                     <td>@payment.Vehicle</td>
                                     <td>@payment.Model</td>
                                     <td>@(payment.UserName ?? "—")</td>
+                                    <td>@payment.PaymentMethod</td>
                                     <td class="text-end">@payment.Amount.ToString("F2") €</td>
                                 </tr>
                             }
                         </tbody>
                         <tfoot>
                             <tr class="fw-bold">
-                                <td colspan="4">Total (@Model.Shift.Payments.Count payments)</td>
+                                <td colspan="5">Total (@Model.Shift.Payments.Count payments)</td>
                                 <td class="text-end">@Model.Shift.Total.ToString("F2") €</td>
                             </tr>
                         </tfoot>
