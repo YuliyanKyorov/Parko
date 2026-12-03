@@ -12,7 +12,7 @@ using Parko.Data;
 namespace Parko.Migrations
 {
     [DbContext(typeof(ParkoDbContext))]
-    [Migration("20261201215949_VipSubscriptionPlansAndAddedPoints")]
+    [Migration("20261201220112_VipSubscriptionPlansAndAddedPoints")]
     partial class VipSubscriptionPlansAndAddedPoints
     {
         /// <inheritdoc />
@@ -916,7 +916,9 @@ namespace Parko.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<int>("Plan")
-                        .HasColumnType("int");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(40);
 
                     b.Property<int>("Points")
                         .HasColumnType("int");

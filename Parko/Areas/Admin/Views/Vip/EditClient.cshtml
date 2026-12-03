@@ -54,8 +54,8 @@
                     </div>
                     <div class="col-12 col-md-6">
                         <div class="form-label">Current points</div>
-                        <div class="form-control-plaintext">Monthly: @Model.CurrentMonthlyPoints / @((int)Model.Plan)</div>
-                        <div class="form-control-plaintext">VIP Adding: @Model.CurrentAddedPoints (does not reset monthly)</div>
+                        <div class="form-control-plaintext">Monthly: @Model.CurrentMonthlyPoints.ToString("D2") / @((int)Model.Plan)</div>
+                        <div class="form-control-plaintext">VIP Adding: @Model.CurrentAddedPoints.ToString("D2") (does not reset monthly)</div>
                     </div>
                     <div class="col-12 col-md-6">
                         <label asp-for="AdditionalPointsToAdd" class="form-label">VIP Adding points to add</label>

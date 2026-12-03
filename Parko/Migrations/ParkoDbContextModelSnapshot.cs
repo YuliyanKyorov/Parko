@@ -913,7 +913,9 @@ namespace Parko.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<int>("Plan")
-                        .HasColumnType("int");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(40);
 
                     b.Property<int>("Points")
                         .HasColumnType("int");

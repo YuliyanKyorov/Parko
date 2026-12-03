@@ -26,7 +26,7 @@ namespace Parko.Migrations
                 table: "VipPoints",
                 type: "int",
                 nullable: false,
-                defaultValue: 0);
+                defaultValue: 40);
 
             migrationBuilder.AddCheckConstraint(
                 name: "CK_VipPoints_AddedPoints_NonNegative",

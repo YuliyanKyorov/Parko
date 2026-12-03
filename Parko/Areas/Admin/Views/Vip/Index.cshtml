@@ -41,8 +41,8 @@
                                 else
                                 {
                                     <span><strong>VIP @client.VipPoint.PlanAllowance</strong></span><br />
-                                    <span>Monthly: @client.VipPoint.Points / @client.VipPoint.PlanAllowance</span><br />
-                                    <span>VIP Adding: @client.VipPoint.AddedPoints</span><br />
+                                    <span>Monthly: @client.VipPoint.Points.ToString("D2") / @client.VipPoint.PlanAllowance</span><br />
+                                    <span>VIP Adding: @client.VipPoint.AddedPoints.ToString("D2")</span><br />
                                     <small class="text-secondary">@client.VipPoint.ChargingDays days until reset</small>
                                 }
                             </td>
