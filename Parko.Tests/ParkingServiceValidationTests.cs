@@ -110,21 +110,17 @@ public class ParkingServiceValidationTests
     }
 
     [Fact]
-    public async Task Payment_and_barrier_requests_reject_invalid_identifiers_and_owners()
+    public async Task Payment_requests_and_barriers_reject_invalid_identifiers_and_owners()
     {
         await using var db = CreateDb();
         var service = new ParkingService(db);
-        Assert.False((await service.RequestVipExitAsync(1, " ")).ok);
-        Assert.False((await service.OpenVipBarrierAsync(0)).ok);
         Assert.False((await service.RequestPaymentAsync(1, "owner", "cash")).ok);
         Assert.False((await service.ApprovePaymentRequestAsync(0)).ok);
         Assert.False((await service.RejectPaymentRequestAsync(0)).ok);
         Assert.False((await service.CancelPaymentRequestAsync(1, "")).ok);
-        Assert.False((await service.ConfirmPaymentAsync(1, "")).ok);
         Assert.False((await service.AcknowledgePaymentRejectionAsync(0, "owner")).ok);
         Assert.False((await service.OpenPaymentBarrierAsync(1, "")).ok);
         Assert.False((await service.ClosePaymentBarrierAsync(0)).ok);
-        Assert.False((await service.CloseVipBarrierAsync(0)).ok);
     }
 
     [Fact]
@@ -145,7 +141,7 @@ public class ParkingServiceValidationTests
     }
 
     [Fact]
-    public async Task Customer_payment_flow_approves_confirms_and_closes_barrier()
+    public async Task Customer_payment_flow_requires_admin_verification_and_allows_admin_checkout()
     {
         await using var db = CreateDb();
         var owner = new ApplicationUser { UserName = "customer", Email = "customer@example.test" };
@@ -162,17 +158,16 @@ public class ParkingServiceValidationTests
 
         Assert.True((await service.RequestPaymentAsync(car.Id, owner.Id, " card ")).ok);
         db.ChangeTracker.Clear();
-        Assert.True((await service.ApprovePaymentRequestAsync(car.Id)).ok);
-        db.ChangeTracker.Clear();
-        Assert.True((await service.ConfirmPaymentAsync(car.Id, owner.Id)).ok);
+        var verified = await service.ApprovePaymentRequestAsync(car.Id);
+        Assert.True(verified.ok);
+        Assert.Contains("recorded the payment as received", verified.msg);
         db.ChangeTracker.Clear();
         Assert.True((await service.OpenPaymentBarrierAsync(car.Id, owner.Id)).ok);
         db.ChangeTracker.Clear();
         Assert.True((await service.ClosePaymentBarrierAsync(car.Id, 10)).ok);
 
         car = await db.Cars.SingleAsync();
-        // The real elapsed time is within the grace period, so only the added 10 minutes are charged.
-        Assert.InRange(car.ReleaseTime!.Value, car.PaymentCompletedAt!.Value, DateTime.Now);
+        Assert.Equal(car.PaymentCompletedAt!.Value.AddMinutes(10), car.ReleaseTime);
         Assert.NotNull(car.PaymentCompletedAt);
         Assert.NotNull(car.PaymentBarrierOpenedAt);
         Assert.Equal(1.40m, car.Price);
@@ -202,6 +197,65 @@ public class ParkingServiceValidationTests
         Assert.Equal(1.40m, (await db.CashRegisterShifts.SingleAsync()).Total);
         Assert.Equal("CASH", (await db.CashRegisterPayments.SingleAsync()).PaymentMethod);
         Assert.True((await db.Cars.SingleAsync()).AdminBarrierOpenUntilUtc > DateTime.UtcNow);
+    }
+
+    [Fact]
+    public async Task Administrator_can_check_out_vip_car_without_vip_barrier_request()
+    {
+        await using var db = CreateDb();
+        var owner = new ApplicationUser { UserName = "legacy-vip", Email = "legacy-vip@example.test" };
+        var client = new Client
+        {
+            FirstName = "Vip", LastName = "Customer", Address = "Street 1", City = "Sofia",
+            Country = "Bulgaria", Phone = "+359 888 123456", Email = "vip@example.test"
+        };
+        db.Users.Add(owner);
+        db.Clients.Add(client);
+        await db.SaveChangesAsync();
+        db.VipCarRecords.Add(new VipCarRecord
+        {
+            Vehicle = "CA1234AB", Model = "TOYOTA", Color = "BLUE", Year = 2020, ClientId = client.Id
+        });
+        var car = new Car
+        {
+            Vehicle = "CA1234AB", Model = "TOYOTA", IsVip = true, OwnerUserId = owner.Id,
+            EntryTime = DateTime.UtcNow.AddHours(-1), ParkingSpaceId = 1
+        };
+        db.Cars.Add(car);
+        await db.SaveChangesAsync();
+
+        var result = await new ParkingService(db).CheckOutAsync(car.Id, 60);
+
+        Assert.True(result.ok);
+        Assert.NotNull(car.ReleaseTime);
+        Assert.Equal(1.20m, car.Price);
+    }
+
+    [Fact]
+    public async Task Administrator_can_check_out_stale_payment_request_at_current_amount()
+    {
+        await using var db = CreateDb();
+        var owner = new ApplicationUser { UserName = "pending", Email = "pending@example.test" };
+        db.Users.Add(owner);
+        await db.SaveChangesAsync();
+        var car = new Car
+        {
+            Vehicle = "CA1234AB", Model = "TOYOTA", OwnerUserId = owner.Id,
+            EntryTime = DateTime.UtcNow.AddHours(-1), ParkingSpaceId = 1,
+            PaymentRequestMethod = "CARD", PaymentRequestedAt = DateTime.UtcNow.AddMinutes(-30),
+            PaymentApprovedAt = DateTime.UtcNow.AddMinutes(-20), PaymentQuote = 1.20m
+        };
+        db.Cars.Add(car);
+        await db.SaveChangesAsync();
+
+        var result = await new ParkingService(db).CheckOutAsync(car.Id, 60);
+
+        Assert.True(result.ok);
+        Assert.NotNull(car.ReleaseTime);
+        Assert.Null(car.PaymentRequestedAt);
+        Assert.Null(car.PaymentQuote);
+        Assert.Equal(1.20m, car.Price);
+        Assert.Equal("CASH", (await db.CashRegisterPayments.SingleAsync()).PaymentMethod);
     }
 
     [Theory]
@@ -250,6 +304,51 @@ public class ParkingServiceValidationTests
         Assert.Equal(expectedMonthlyPoints, (await db.VipPoints.SingleAsync()).Points);
         Assert.Equal(expectedAddedPoints, (await db.VipPoints.SingleAsync()).AddedPoints);
         Assert.Equal(expectedUsedPoint ? 0m : 1.20m, car.Price);
+    }
+
+    [Fact]
+    public async Task Vip_free_stay_does_not_use_point_and_added_minutes_are_charged()
+    {
+        await using var db = CreateDb();
+        var client = new Client
+        {
+            FirstName = "Vip", LastName = "Customer", Address = "Street 1", City = "Sofia",
+            Country = "Bulgaria", Phone = "+359 888 123456", Email = "vip@example.test"
+        };
+        db.Clients.Add(client);
+        await db.SaveChangesAsync();
+        db.VipPoints.Add(new VipPoint
+        {
+            ClientId = client.Id, Points = 1, LastReset = DateTime.Now
+        });
+        db.VipCarRecords.Add(new VipCarRecord
+        {
+            Vehicle = "CA1234AB", Model = "TOYOTA", Color = "BLUE", Year = 2020, ClientId = client.Id
+        });
+        var freeCar = new Car
+        {
+            Vehicle = "CA1234AB", Model = "TOYOTA", IsVip = true,
+            EntryTime = DateTime.UtcNow.AddMinutes(-10), ParkingSpaceId = 1
+        };
+        db.Cars.Add(freeCar);
+        await db.SaveChangesAsync();
+
+        var service = new ParkingService(db);
+        Assert.True((await service.CheckOutAsync(freeCar.Id, 10)).ok);
+        Assert.False(freeCar.UsedPoint);
+        Assert.Equal(1, (await db.VipPoints.SingleAsync()).Points);
+        Assert.Equal(0m, freeCar.Price);
+
+        var chargedCar = new Car
+        {
+            Vehicle = "CA1234AB", Model = "TOYOTA", IsVip = true,
+            EntryTime = DateTime.UtcNow.AddMinutes(-60), ParkingSpaceId = 2
+        };
+        db.Cars.Add(chargedCar);
+        await db.SaveChangesAsync();
+        Assert.True((await service.CheckOutAsync(chargedCar.Id, 60, additionalMinutes: 10)).ok);
+        Assert.True(chargedCar.UsedPoint);
+        Assert.Equal(0.20m, chargedCar.Price);
     }
 
     [Fact]
@@ -308,77 +407,41 @@ public class ParkingServiceValidationTests
     }
 
     [Fact]
-    public async Task Park_car_rejects_a_vip_plate_for_a_customer()
+    public async Task Customer_cannot_park_vip_vehicle_and_is_limited_to_twelve_active_cars()
     {
         await using var db = CreateDb();
-        db.Clients.Add(new Client
+        var owner = new ApplicationUser { UserName = "limited", Email = "limited@example.test" };
+        db.Users.Add(owner);
+        var client = new Client
         {
             FirstName = "Vip", LastName = "Customer", Address = "Street 1", City = "Sofia",
-            Country = "Bulgaria", Phone = "+359 888 123456", Email = "vip@example.test",
-            VipPoint = new VipPoint(),
-            VipCarRecords = { new VipCarRecord { Vehicle = "CA1234AB", Model = "TOYOTA", Color = "Red", Year = 2020 } }
+            Country = "Bulgaria", Phone = "+359 888 123456", Email = "vip@example.test"
+        };
+        db.Clients.Add(client);
+        db.VipCarRecords.Add(new VipCarRecord
+        {
+            Vehicle = "CA1234AB", Model = "TOYOTA", Color = "BLUE", Year = 2020, Client = client
         });
-        await db.SaveChangesAsync();
-
-        var result = await new ParkingService(db).ParkCarAsync(
-            new ParkCarViewModel { Vehicle = "CA1234AB", Model = "Toyota", SpaceId = 3 }, "someone");
-
-        Assert.False(result.ok);
-        Assert.Contains("administrator", result.msg);
-        Assert.Empty(await db.Cars.ToListAsync());
-    }
-
-    [Fact]
-    public async Task Expired_payment_quote_is_cancelled_and_not_charged()
-    {
-        await using var db = CreateDb();
-        var owner = new ApplicationUser { UserName = "late", Email = "late@example.test" };
-        db.Users.Add(owner);
-        var car = new Car
+        for (var i = 0; i < ParkingService.MaximumActiveCarsPerUser; i++)
         {
-            Vehicle = "CB5678AB", Model = "HONDA", ParkingSpaceId = 9, Owner = owner,
-            EntryTime = DateTime.Now.AddHours(-3),
-            PaymentRequestMethod = "CARD",
-            PaymentRequestedAt = DateTime.Now.AddHours(-2),
-            PaymentApprovedAt = DateTime.Now.AddMinutes(-(ParkingPricing.PaymentQuoteValidMinutes + 1)),
-            PaymentQuote = 1.20m
-        };
-        db.Cars.Add(car);
+            db.Cars.Add(new Car
+            {
+                Vehicle = $"CB{i:000000}", Model = "CAR", EntryTime = DateTime.UtcNow,
+                ParkingSpaceId = i + 1, Owner = owner
+            });
+        }
         await db.SaveChangesAsync();
 
-        var result = await new ParkingService(db).ConfirmPaymentAsync(car.Id, owner.Id);
+        var service = new ParkingService(db);
+        var vipResult = await service.ParkCarAsync(
+            new ParkCarViewModel { Vehicle = "CA1234AB", Model = "TOYOTA", SpaceId = 99 }, owner.Id);
+        var limitResult = await service.ParkCarAsync(
+            new ParkCarViewModel { Vehicle = "CC1234AB", Model = "HONDA", SpaceId = 99 }, owner.Id);
 
-        Assert.False(result.ok);
-        db.ChangeTracker.Clear();
-        var saved = await db.Cars.SingleAsync();
-        Assert.Null(saved.PaymentRequestedAt);
-        Assert.Null(saved.PaymentQuote);
-        Assert.Null(saved.PaymentCompletedAt);
-        Assert.Empty(await db.CashRegisterPayments.ToListAsync());
-    }
-
-    [Theory]
-    [InlineData(5.0, 0.00)]
-    [InlineData(12.5, 0.06)]
-    public async Task Overtime_is_charged_only_after_the_grace_period(double minutesSincePayment, double expectedCharge)
-    {
-        await using var db = CreateDb();
-        var car = new Car
-        {
-            Vehicle = "CB9012AB", Model = "HONDA", ParkingSpaceId = 11,
-            EntryTime = DateTime.Now.AddHours(-1),
-            PaymentCompletedAt = DateTime.Now.AddMinutes(-minutesSincePayment),
-            PaymentBarrierOpenedAt = DateTime.Now,
-            Price = 1.20m
-        };
-        db.Cars.Add(car);
-        await db.SaveChangesAsync();
-
-        var result = await new ParkingService(db).ClosePaymentBarrierAsync(car.Id);
-
-        Assert.True(result.ok);
-        db.ChangeTracker.Clear();
-        Assert.Equal(1.20m + (decimal)expectedCharge, (await db.Cars.SingleAsync()).Price);
+        Assert.False(vipResult.ok);
+        Assert.Contains("VIP client", vipResult.msg);
+        Assert.False(limitResult.ok);
+        Assert.Contains("12", limitResult.msg);
     }
 
     [Fact]

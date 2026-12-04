@@ -13,13 +13,16 @@ namespace Parko.Tests;
 public class AccountControllerTests
 {
     [Fact]
-    public async Task Login_redirects_to_home_after_success_even_when_return_url_is_provided()
+    public async Task Login_redirects_to_a_local_return_url_after_success()
     {
         var accountService = new Mock<IAccountService>();
         accountService.Setup(service => service.LoginAsync("sam", "secret", false))
             .ReturnsAsync(Microsoft.AspNetCore.Identity.SignInResult.Success);
         var controller = new AccountController(accountService.Object);
         controller.TempData = new TempDataDictionary(new DefaultHttpContext(), Mock.Of<ITempDataProvider>());
+        var urlHelper = new Mock<IUrlHelper>();
+        urlHelper.Setup(helper => helper.IsLocalUrl("/Parking/Index")).Returns(true);
+        controller.Url = urlHelper.Object;
 
         var result = await controller.Login(new LoginViewModel
         {
@@ -28,9 +31,30 @@ public class AccountControllerTests
             ReturnUrl = "/Parking/Index"
         });
 
+        var redirect = Assert.IsType<LocalRedirectResult>(result);
+        Assert.Equal("/Parking/Index", redirect.Url);
+        Assert.True((bool)controller.TempData["ShowParkingCountdown"]!);
+    }
+
+    [Fact]
+    public async Task Login_ignores_external_return_url_after_success()
+    {
+        var accountService = new Mock<IAccountService>();
+        accountService.Setup(service => service.LoginAsync("sam", "secret", false))
+            .ReturnsAsync(Microsoft.AspNetCore.Identity.SignInResult.Success);
+        var controller = new AccountController(accountService.Object);
+        controller.TempData = new TempDataDictionary(new DefaultHttpContext(), Mock.Of<ITempDataProvider>());
+        var urlHelper = new Mock<IUrlHelper>();
+        urlHelper.Setup(helper => helper.IsLocalUrl("https://example.com")).Returns(false);
+        controller.Url = urlHelper.Object;
+
+        var result = await controller.Login(new LoginViewModel
+        {
+            Login = "sam", Password = "secret", ReturnUrl = "https://example.com"
+        });
+
         var redirect = Assert.IsType<RedirectToActionResult>(result);
         Assert.Equal("Index", redirect.ActionName);
         Assert.Equal("Home", redirect.ControllerName);
-        Assert.True((bool)controller.TempData["ShowParkingCountdown"]!);
     }
 }

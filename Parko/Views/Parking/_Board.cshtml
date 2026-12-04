@@ -8,7 +8,7 @@
           <strong class="fs-4">@Model.CashRegisterShift.Total.ToString("F2") €</strong>
         </div>
         <div class="text-secondary">
-          Current report started @Model.CashRegisterShift.StartedAt.ToString("g")
+          Current report started @Model.CashRegisterShift.StartedAt.ToLocalTime().ToString("g")
         </div>
       </div>
     </div>
@@ -55,17 +55,17 @@
                 <td>@c.Vehicle @(c.IsVip ? "⭐" : "")</td>
                 <td>@c.Model</td>
                 <td>@c.ParkingSpaceId</td>
-                <td>@c.EntryTime</td>
-                <td>@c.ReleaseTime</td>
+                <td>@c.EntryTime.ToLocalTime().ToString("g")</td>
+                <td>@c.ReleaseTime?.ToLocalTime().ToString("g")</td>
                 <td>
-                    @if (c.PaymentCompletedAt.HasValue && c.PaymentBarrierOpenedAt.HasValue && c.ReleaseTime == null)
+                    @if (c.PaymentCompletedAt.HasValue && c.ReleaseTime == null)
                     {
                         <label class="visually-hidden" for="overtime-minutes-@c.Id">Minutes to add</label>
                         <input id="overtime-minutes-@c.Id" form="checkout-payment-@c.Id" type="number" name="additionalMinutes" min="0" class="form-control form-control-sm" style="width: 9rem" placeholder="Add minutes" aria-label="Minutes to add after payment">
-                        <small class="d-block text-secondary">Elapsed: @Math.Ceiling(Math.Max(0d, (DateTime.Now - c.PaymentCompletedAt.Value).TotalMinutes)) min</small>
+                        <small class="d-block text-secondary">Elapsed: @Math.Ceiling(Math.Max(0d, (DateTime.UtcNow - c.PaymentCompletedAt.Value).TotalMinutes)) min</small>
                         <small class="text-secondary">0.02 € / min</small>
                     }
-                    else if (c.ReleaseTime == null && !c.IsVip && !c.PaymentRequestedAt.HasValue)
+                    else if (c.ReleaseTime == null)
                     {
                         <label class="visually-hidden" for="added-minutes-@c.Id">Minutes to add</label>
                         <input id="added-minutes-@c.Id" form="checkout-direct-@c.Id" type="number" name="additionalMinutes" min="0" class="form-control form-control-sm" style="width: 9rem" placeholder="Add minutes" aria-label="Additional parking minutes">
@@ -73,7 +73,7 @@
                     }
                     else if (c.PaymentCompletedAt.HasValue && c.ReleaseTime == null)
                     {
-                        <small class="text-secondary">Elapsed: @Math.Ceiling(Math.Max(0d, (DateTime.Now - c.PaymentCompletedAt.Value).TotalMinutes)) min</small>
+                        <small class="text-secondary">Elapsed: @Math.Ceiling(Math.Max(0d, (DateTime.UtcNow - c.PaymentCompletedAt.Value).TotalMinutes)) min</small>
                     }
                     else
                     {
@@ -81,68 +81,35 @@
                     }
                 </td>
                 <td>@(c.Owner?.UserName ?? "—")</td>
-                <td>@(c.ReleaseTime == null && c.IsVip ? "VIP" : c.UsedPoint ? "1 VIP" : c.Price.HasValue ? c.Price.Value.ToString("F2") + " €" : "")</td>
+                <td>@(c.ReleaseTime == null && c.IsVip ? "VIP" : c.UsedPoint && c.Price > 0m ? $"1 VIP + {c.Price.Value:F2} € added time" : c.UsedPoint ? "1 VIP" : c.Price.HasValue ? c.Price.Value.ToString("F2") + " €" : "")</td>
                 <td>
                     @if (c.ReleaseTime == null)
                     {
-                        if (c.IsVip && !string.IsNullOrWhiteSpace(c.OwnerUserId))
-                        {
-                            if (!c.VipExitRequestedAt.HasValue)
-                            {
-                                <span class="text-secondary">Waiting for customer exit request</span>
-                            }
-                            else if (!c.VipBarrierOpenedAt.HasValue)
-                            {
-                                <form asp-controller="Parking" asp-action="OpenVipBarrier" method="post">
-                                    <input type="hidden" name="id" value="@c.Id">
-                                    <button type="submit" class="btn btn-warning btn-sm text-dark text-nowrap">Waiting...</button>
-                                </form>
-                            }
-                            else
-                            {
-                                <form asp-controller="Parking" asp-action="CloseVipBarrier" method="post"
-                                      onsubmit="return confirm('Confirm the VIP vehicle has exited and close the barrier?');">
-                                    <input type="hidden" name="id" value="@c.Id">
-                                    <button type="submit" class="btn btn-success btn-sm text-nowrap">Close barrier</button>
-                                </form>
-                            }
-                        }
-                        else if (!c.IsVip && !string.IsNullOrWhiteSpace(c.OwnerUserId) && c.PaymentRequestedAt.HasValue)
+                        if (!c.IsVip && !string.IsNullOrWhiteSpace(c.OwnerUserId) && c.PaymentRequestedAt.HasValue && !c.PaymentCompletedAt.HasValue)
                         {
                             if (c.PaymentRejectedAt.HasValue)
                             {
                                 <span class="text-secondary">Transaction not completed — waiting for customer OK</span>
                             }
-                            else if (c.PaymentCompletedAt.HasValue)
-                            {
-                                if (c.PaymentBarrierOpenedAt.HasValue)
-                                {
-                                    <form id="checkout-payment-@c.Id" asp-controller="Parking" asp-action="ClosePaymentBarrier" method="post"
-                                          onsubmit="return confirm('Confirm the vehicle has exited and close the barrier?');">
-                                        <input type="hidden" name="id" value="@c.Id">
-                                        <button type="submit" class="btn btn-primary btn-sm text-nowrap">Check out</button>
-                                    </form>
-                                }
-                                else
-                                {
-                                    <button type="button" class="btn btn-warning btn-sm text-dark" disabled>Waiting...</button>
-                                }
-                            }
                             else if (c.PaymentApprovedAt.HasValue)
                             {
-                                <span class="text-secondary">Awaiting customer confirmation: Deposit amount @c.PaymentQuote?.ToString("F2") €</span>
+                                <span class="text-secondary">Legacy payment request needs manual verification.</span>
+                                <form asp-controller="Parking" asp-action="ApprovePaymentRequest" method="post">
+                                    <input type="hidden" name="id" value="@c.Id">
+                                    <button type="submit" class="btn btn-primary btn-sm">Confirm payment received</button>
+                                </form>
                             }
                             else
                             {
                                 <div class="d-flex flex-column gap-1">
                                     <div class="d-flex justify-content-between gap-3 small">
                                         <span>@c.PaymentRequestMethod payment request</span>
-                                        <span>Deposit amount: @Parko.Services.ParkingService.Price((DateTime.Now - c.EntryTime).TotalMinutes).ToString("F2") €</span>
+                                        <span>Current amount: @Parko.Services.ParkingService.Price((DateTime.UtcNow - c.EntryTime).TotalMinutes).ToString("F2") €</span>
                                     </div>
                                     <div class="d-flex gap-2">
                                         <form asp-controller="Parking" asp-action="ApprovePaymentRequest" method="post">
                                             <input type="hidden" name="id" value="@c.Id">
-                                            <button type="submit" class="btn btn-primary btn-sm text-nowrap">Check out</button>
+                                            <button type="submit" class="btn btn-primary btn-sm text-nowrap">Confirm payment received</button>
                                         </form>
                                         <form asp-controller="Parking" asp-action="RejectPaymentRequest" method="post">
                                             <input type="hidden" name="id" value="@c.Id">
@@ -151,6 +118,20 @@
                                     </div>
                                 </div>
                             }
+                                <form id="checkout-direct-@c.Id" asp-controller="Parking" asp-action="CheckOut" method="post" class="mt-2"
+                                  onsubmit="return confirm('Check out this vehicle now and record the current parking charge as cash?');">
+                                <input type="hidden" name="id" value="@c.Id">
+                                <input type="hidden" name="barrierMinutes" value="15">
+                                <button type="submit" class="btn btn-outline-primary btn-sm">Check out manually</button>
+                            </form>
+                        }
+                        else if (c.PaymentCompletedAt.HasValue)
+                        {
+                            <form id="checkout-payment-@c.Id" asp-controller="Parking" asp-action="ClosePaymentBarrier" method="post"
+                                  onsubmit="return confirm('Confirm the vehicle has exited and close the barrier?');">
+                                <input type="hidden" name="id" value="@c.Id">
+                                <button type="submit" class="btn btn-primary btn-sm text-nowrap">Check out</button>
+                            </form>
                         }
                         else
                         {

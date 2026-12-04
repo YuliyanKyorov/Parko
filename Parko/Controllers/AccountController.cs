@@ -20,7 +20,7 @@ public class AccountController : Controller
     {
         if (User.Identity?.IsAuthenticated == true)
         {
-            return RedirectToAction("Index", "Home");
+            return LocalRedirectIfValid(returnUrl);
         }
 
         return View(new LoginViewModel { ReturnUrl = returnUrl });
@@ -38,7 +38,7 @@ public class AccountController : Controller
         if (result.Succeeded)
         {
             TempData["ShowParkingCountdown"] = true;
-            return RedirectToAction("Index", "Home");
+            return LocalRedirectIfValid(model.ReturnUrl);
         }
 
         ModelState.AddModelError(
@@ -48,6 +48,11 @@ public class AccountController : Controller
                 : "Invalid username/email or password.");
         return View(model);
     }
+
+    private IActionResult LocalRedirectIfValid(string? returnUrl)
+        => !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)
+            ? LocalRedirect(returnUrl)
+            : RedirectToAction("Index", "Home");
 
     [HttpGet, AllowAnonymous]
     public IActionResult Register()

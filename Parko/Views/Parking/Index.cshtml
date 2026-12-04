@@ -84,6 +84,17 @@
         });
 
         const adminBoard = document.getElementById('board');
+        function hasAdminFormEdits() {
+            return [...adminBoard.querySelectorAll('input, select, textarea')].some(field => {
+                if (field instanceof HTMLSelectElement) {
+                    return [...field.options].some(option => option.selected !== option.defaultSelected);
+                }
+                if (field instanceof HTMLInputElement && ['checkbox', 'radio'].includes(field.type)) {
+                    return field.checked !== field.defaultChecked;
+                }
+                return field.value !== field.defaultValue;
+            });
+        }
         function refreshAdminBarrierCountdowns() {
             document.querySelectorAll('[data-admin-barrier-state]').forEach(state => {
                 const until = Number(state.dataset.untilUnix);
@@ -98,7 +109,7 @@
             });
         }
         async function refreshAdminBoard() {
-            if (adminBoard.contains(document.activeElement)) return;
+            if (adminBoard.contains(document.activeElement) || hasAdminFormEdits()) return;
             try {
                 const response = await fetch('@Url.Action("Board", "Parking")');
                 if (!response.ok) throw new Error('Failed to load the admin dashboard.');
@@ -196,7 +207,7 @@ else
                     else
                     {
                         <div class="table-responsive">
-                            <table id="my-parking-history" class="table table-sm table-striped align-middle mb-0">
+                            <table class="table table-sm table-striped align-middle mb-0">
                                 <thead>
                                     <tr>
                                         <th>License plate</th>
@@ -214,8 +225,6 @@ else
                                         <tr data-car-id="@car.Id"
                                             data-active="@(!car.ReleaseTime.HasValue ? "true" : "false")"
                                             data-is-vip="@(car.IsVip ? "true" : "false")"
-                                            data-vip-exit-requested="@(car.VipExitRequestedAt.HasValue ? "true" : "false")"
-                                            data-vip-barrier-open="@(car.VipBarrierOpenedAt.HasValue ? "true" : "false")"
                                             data-payment-requested="@(car.PaymentRequestedAt.HasValue ? "true" : "false")"
                                             data-payment-approved="@(car.PaymentApprovedAt.HasValue ? "true" : "false")"
                                             data-payment-rejected="@(car.PaymentRejectedAt.HasValue ? "true" : "false")"
@@ -225,10 +234,10 @@ else
                                             <td>@car.Vehicle</td>
                                             <td>@car.Model</td>
                                             <td>@car.ParkingSpaceId</td>
-                                            <td>@car.EntryTime.ToString("g")</td>
-                                            <td>@(car.ReleaseTime.HasValue ? car.ReleaseTime.Value.ToString("g") : "Still parked")</td>
+                                            <td>@car.EntryTime.ToLocalTime().ToString("g")</td>
+                                            <td>@(car.ReleaseTime.HasValue ? car.ReleaseTime.Value.ToLocalTime().ToString("g") : "Still parked")</td>
                                             <td>
-                                                @if (car.IsVip)
+                                                @if (car.IsVip && !car.ReleaseTime.HasValue)
                                                 {
                                                     <span class="badge bg-warning text-dark">VIP</span>
                                                 }
@@ -239,6 +248,10 @@ else
                                                 else if (!car.ReleaseTime.HasValue)
                                                 {
                                                     <span>Pending checkout</span>
+                                                }
+                                                else if (car.UsedPoint && car.Price > 0m)
+                                                {
+                                                    <span>1 VIP point + @car.Price.Value.ToString("F2") € added time</span>
                                                 }
                                                 else if (car.UsedPoint)
                                                 {
@@ -256,21 +269,7 @@ else
                                             <td>
                                                 @if (!car.ReleaseTime.HasValue && car.IsVip)
                                                 {
-                                                    if (!car.VipExitRequestedAt.HasValue)
-                                                    {
-                                                        <form asp-action="RequestVipExit" method="post">
-                                                            <input type="hidden" name="id" value="@car.Id" />
-                                                            <button type="submit" class="btn btn-outline-warning btn-sm text-nowrap">Request exit</button>
-                                                        </form>
-                                                    }
-                                                    else if (!car.VipBarrierOpenedAt.HasValue)
-                                                    {
-                                                        <span class="text-secondary">Awaiting administrator approval</span>
-                                                    }
-                                                    else
-                                                    {
-                                                        <span class="text-success">Barrier open — proceed to exit</span>
-                                                    }
+                                                    <span class="text-secondary">An administrator will check out this VIP vehicle.</span>
                                                 }
                                                 else if (!car.ReleaseTime.HasValue && car.PaymentRejectedAt.HasValue)
                                                 {
@@ -298,74 +297,12 @@ else
                                                 }
                                                 else if (!car.ReleaseTime.HasValue && car.PaymentApprovedAt.HasValue && car.PaymentQuote.HasValue)
                                                 {
-                                                    <div class="d-flex flex-wrap align-items-center gap-2">
-                                                        @if (car.PaymentRequestMethod == "SMS")
-                                                        {
-                                                            <span class="badge text-bg-success">SMS 770011</span>
-                                                        }
-                                                        else if (car.PaymentRequestMethod == "CARD")
-                                                        {
-                                                            <span class="badge text-bg-primary">CARD</span>
-                                                        }
-                                                        else
-                                                        {
-                                                            <span class="badge text-bg-secondary">PAY</span>
-                                                        }
-                                                        <span>Deposit amount: @car.PaymentQuote.Value.ToString("F2") €</span>
-                                                        <button type="button" class="btn btn-primary btn-sm"
-                                                                data-bs-toggle="modal" data-bs-target="#payment-confirmation-@car.Id">
-                                                            Continue
-                                                        </button>
-                                                        <form asp-action="CancelPaymentRequest" method="post">
-                                                            <input type="hidden" name="id" value="@car.Id" />
-                                                            <button type="submit" class="btn btn-outline-secondary btn-sm">Exit</button>
-                                                        </form>
-                                                    </div>
-
-                                                    <div class="modal fade" id="payment-confirmation-@car.Id" tabindex="-1"
-                                                         data-bs-backdrop="static" data-bs-keyboard="false"
-                                                         aria-labelledby="payment-confirmation-title-@car.Id" aria-hidden="true">
-                                                        <div class="modal-dialog modal-dialog-centered">
-                                                            <div class="modal-content">
-                                                                <div class="modal-header">
-                                                                    <h2 class="modal-title fs-5" id="payment-confirmation-title-@car.Id">Payment confirmation</h2>
-                                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                                                                </div>
-                                                                <div class="modal-body">
-                                                                    @if (car.PaymentRequestMethod == "SMS")
-                                                                    {
-                                                                        <div class="alert alert-success d-flex align-items-center gap-2">
-                                                                            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 16 16" fill="currentColor"><path d="M2 2.5A1.5 1.5 0 0 1 3.5 1h9A1.5 1.5 0 0 1 14 2.5v7a1.5 1.5 0 0 1-1.5 1.5H7l-3.5 3v-3H3.5A1.5 1.5 0 0 1 2 9.5zM4 4v1h8V4zm0 2v1h6V6z" /></svg>
-                                                                            <strong>SMS 770011</strong>
-                                                                        </div>
-                                                                    }
-                                                                    else if (car.PaymentRequestMethod == "CARD")
-                                                                    {
-                                                                        <div class="alert alert-primary d-flex align-items-center gap-2">
-                                                                            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 16 16" fill="currentColor"><path d="M0 4a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1H0zm0 2h16v6a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2zm3 4v1h4v-1z" /></svg>
-                                                                            <strong>CARD</strong>
-                                                                        </div>
-                                                                    }
-                                                                    Deposit amount: <strong>@car.PaymentQuote.Value.ToString("F2") €</strong>
-                                                                </div>
-                                                                <div class="modal-footer">
-                                                                    <form asp-action="CancelPaymentRequest" method="post">
-                                                                        <input type="hidden" name="id" value="@car.Id" />
-                                                                        <button type="submit" class="btn btn-outline-secondary">Cancel</button>
-                                                                    </form>
-                                                                    <form asp-action="ConfirmPayment" method="post">
-                                                                        <input type="hidden" name="id" value="@car.Id" />
-                                                                        <button type="submit" class="btn btn-primary">OK</button>
-                                                                    </form>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    </div>
+                                                    <span class="text-secondary">Payment has not been verified yet. Please ask the administrator to confirm it.</span>
                                                 }
                                                 else if (!car.ReleaseTime.HasValue && car.PaymentRequestedAt.HasValue)
                                                 {
                                                     <div class="d-flex flex-wrap align-items-center gap-2">
-                                                        <span>Awaiting administrator approval for @car.PaymentRequestMethod</span>
+                                                        <span>Awaiting manual payment verification by the administrator (@car.PaymentRequestMethod)</span>
                                                         <form asp-action="CancelPaymentRequest" method="post">
                                                             <input type="hidden" name="id" value="@car.Id" />
                                                             <button type="submit" class="btn btn-outline-secondary btn-sm">Exit</button>
@@ -374,6 +311,7 @@ else
                                                 }
                                                 else if (!car.ReleaseTime.HasValue)
                                                 {
+                                                    <p class="small text-secondary mb-2">Payment is not verified by this app. An administrator confirms receipt after checking the payment outside the app.</p>
                                                     <div class="d-flex flex-wrap gap-2">
                                                         <form asp-action="RequestPayment" method="post">
                                                             <input type="hidden" name="id" value="@car.Id" />
@@ -415,46 +353,22 @@ else
     </div>
 
     <script>
-        const reserveVehicle = document.getElementById('reserve-vehicle');
-        const reserveModel = document.getElementById('reserve-model');
-        const vipModelLookupUrl = '@Url.Action("LookupVipModel", "Parking")';
-        let reserveVipLookupTimer;
-        let latestReserveVipLookup = 0;
-        let reserveAutoFilledModel = '';
-
-        reserveVehicle?.addEventListener('input', () => {
-            clearTimeout(reserveVipLookupTimer);
-            const lookupId = ++latestReserveVipLookup;
-
-            if (reserveAutoFilledModel && reserveModel.value === reserveAutoFilledModel) {
-                reserveModel.value = '';
-            }
-            reserveAutoFilledModel = '';
-
-            const plate = reserveVehicle.value.trim();
-            if (plate.length < 4) return;
-
-            reserveVipLookupTimer = setTimeout(async () => {
-                try {
-                    const response = await fetch(`${vipModelLookupUrl}?plate=${encodeURIComponent(plate)}`);
-                    if (!response.ok || lookupId !== latestReserveVipLookup) return;
-
-                    const result = await response.json();
-                    if (result.vip && result.model && !reserveModel.value.trim()) {
-                        reserveModel.value = result.model;
-                        reserveAutoFilledModel = result.model;
-                    }
-                } catch {
-                    // Keep manual entry available if the lookup request fails.
-                }
-            }, 250);
-        });
-
         const parkingStatusUrl = '@Url.Action("MyParkingStatus", "Parking")';
+        function hasReserveFormEdits() {
+            const form = document.getElementById('reserve-form');
+            return form && [...form.querySelectorAll('input, select, textarea')].some(field => {
+                if (field instanceof HTMLSelectElement) {
+                    return [...field.options].some(option => option.selected !== option.defaultSelected);
+                }
+                if (field instanceof HTMLInputElement && ['checkbox', 'radio'].includes(field.type)) {
+                    return field.checked !== field.defaultChecked;
+                }
+                return field.value !== field.defaultValue;
+            });
+        }
         function renderedParkingState() {
             return [...document.querySelectorAll('#my-parking-history tbody tr[data-active="true"]')]
-                .map(row => [row.dataset.carId, row.dataset.isVip, row.dataset.vipExitRequested,
-                    row.dataset.vipBarrierOpen, row.dataset.paymentRequested,
+                .map(row => [row.dataset.carId, row.dataset.isVip, row.dataset.paymentRequested,
                     row.dataset.paymentApproved, row.dataset.paymentRejected,
                     row.dataset.paymentCompleted, row.dataset.paymentBarrierOpen,
                     row.dataset.paymentMethod].join(':'))
@@ -463,14 +377,13 @@ else
         }
         let lastRenderedParkingState = renderedParkingState();
         async function refreshMyParkingState() {
-            if (document.querySelector('#reserve-form :focus, .modal.show')) return;
+            if (document.querySelector('#reserve-form :focus, .modal.show') || hasReserveFormEdits()) return;
             try {
                 const response = await fetch(parkingStatusUrl, { cache: 'no-store' });
                 if (!response.ok) return;
                 const vehicles = await response.json();
                 const currentState = vehicles
-                    .map(car => [car.id, String(car.isVip).toLowerCase(), String(car.vipExitRequested).toLowerCase(),
-                        String(car.vipBarrierOpened).toLowerCase(), String(car.paymentRequested).toLowerCase(),
+                    .map(car => [car.id, String(car.isVip).toLowerCase(), String(car.paymentRequested).toLowerCase(),
                         String(car.paymentApproved).toLowerCase(), String(car.paymentRejected).toLowerCase(),
                         String(car.paymentCompleted).toLowerCase(), String(car.paymentBarrierOpened).toLowerCase(),
                         car.paymentMethod ?? ''].join(':'))

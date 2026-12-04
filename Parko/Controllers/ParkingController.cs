@@ -247,8 +247,6 @@ public class ParkingController : Controller
             {
                 car.Id,
                 car.IsVip,
-                VipExitRequested = car.VipExitRequestedAt != null,
-                VipBarrierOpened = car.VipBarrierOpenedAt != null,
                 PaymentRequested = car.PaymentRequestedAt != null,
                 PaymentApproved = car.PaymentApprovedAt != null,
                 PaymentRejected = car.PaymentRejectedAt != null,
@@ -312,25 +310,6 @@ public class ParkingController : Controller
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> RequestVipExit(int id)
-    {
-        if (User.IsInRole(IdentitySeeder.AdministratorRole))
-        {
-            return Forbid();
-        }
-
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (userId == null)
-        {
-            return Challenge();
-        }
-
-        var (isSuccessful, message) = await _parking.RequestVipExitAsync(id, userId);
-        TempData[isSuccessful ? "Ok" : "Err"] = message;
-        return RedirectToAction(nameof(Index));
-    }
-
-    [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> RequestPayment(int id, string method)
     {
         if (User.IsInRole(IdentitySeeder.AdministratorRole))
@@ -387,25 +366,6 @@ public class ParkingController : Controller
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> ConfirmPayment(int id)
-    {
-        if (User.IsInRole(IdentitySeeder.AdministratorRole))
-        {
-            return Forbid();
-        }
-
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (userId == null)
-        {
-            return Challenge();
-        }
-
-        var (isSuccessful, message) = await _parking.ConfirmPaymentAsync(id, userId);
-        TempData[isSuccessful ? "Ok" : "Err"] = message;
-        return RedirectToAction(nameof(Index));
-    }
-
-    [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> AcknowledgePaymentRejection(int id)
     {
         if (User.IsInRole(IdentitySeeder.AdministratorRole))
@@ -453,24 +413,6 @@ public class ParkingController : Controller
             return RedirectToAction(nameof(Index));
         }
         var (isSuccessful, message) = await _parking.ClosePaymentBarrierAsync(id, additionalMinutes);
-        TempData[isSuccessful ? "Ok" : "Err"] = message;
-        return RedirectToAction(nameof(Index));
-    }
-
-    [Authorize(Roles = IdentitySeeder.AdministratorRole)]
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> OpenVipBarrier(int id)
-    {
-        var (isSuccessful, message) = await _parking.OpenVipBarrierAsync(id);
-        TempData[isSuccessful ? "Ok" : "Err"] = message;
-        return RedirectToAction(nameof(Index));
-    }
-
-    [Authorize(Roles = IdentitySeeder.AdministratorRole)]
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> CloseVipBarrier(int id)
-    {
-        var (isSuccessful, message) = await _parking.CloseVipBarrierAsync(id);
         TempData[isSuccessful ? "Ok" : "Err"] = message;
         return RedirectToAction(nameof(Index));
     }
