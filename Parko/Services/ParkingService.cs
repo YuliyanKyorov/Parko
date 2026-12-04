@@ -41,8 +41,8 @@ public partial class ParkingService(ParkoDbContext db)
         => (model ?? string.Empty).Trim().ToUpperInvariant();
 
     
-    public static decimal Price(double minutes, bool isVip = false)
-        => ParkingPricing.Calculate(minutes, isVip);
+    public static decimal Price(double minutes)
+        => ParkingPricing.Calculate(minutes);
 
     public async Task ResetPointsAsync()
     {
@@ -54,7 +54,9 @@ public partial class ParkingService(ParkoDbContext db)
                     (point.LastReset.Year != now.Year || point.LastReset.Month != now.Month))
                 .ExecuteUpdateAsync(updates => updates
                     .SetProperty(point => point.Points, (int)plan)
-                    .SetProperty(point => point.LastReset, now));
+                    .SetProperty(point => point.LastReset, now)
+                    .SetProperty(point => point.LowPointsAlertPending, false)
+                    .SetProperty(point => point.LowPointsAlertSent, false));
         }
     }
 
@@ -275,7 +277,7 @@ public partial class ParkingService(ParkoDbContext db)
             return (false, "Car not found.");
         }
 
-        if (car.PaymentCompletedAt.HasValue)
+        if (car.PaymentConfirmedAt.HasValue)
         {
             return (false, "This vehicle already has a completed payment. Close its payment barrier instead.");
         }
@@ -288,7 +290,7 @@ public partial class ParkingService(ParkoDbContext db)
         }
 
         var minutes = (checkoutBaseTime - car.EntryTime).TotalMinutes;
-        var parkingPrice = Price(minutes, car.IsVip);
+        var parkingPrice = Price(minutes);
         if (car.IsVip && parkingPrice > 0m && !car.UsedPoint)
         {
             var vip = await FindVipAsync(car.Vehicle);
@@ -301,8 +303,6 @@ public partial class ParkingService(ParkoDbContext db)
         // request at the current amount. A completed payment is handled above.
         car.PaymentRequestMethod = null;
         car.PaymentRequestedAt = null;
-        car.PaymentApprovedAt = null;
-        car.PaymentQuote = null;
         car.PaymentRejectedAt = null;
         car.PaymentBarrierOpenedAt = null;
 
@@ -381,10 +381,8 @@ public partial class ParkingService(ParkoDbContext db)
             .ExecuteUpdateAsync(updates => updates
                 .SetProperty(car => car.PaymentRequestMethod, normalizedMethod)
                 .SetProperty(car => car.PaymentRequestedAt, DateTime.UtcNow)
-                .SetProperty(car => car.PaymentApprovedAt, (DateTime?)null)
-                .SetProperty(car => car.PaymentQuote, (decimal?)null)
                 .SetProperty(car => car.PaymentRejectedAt, (DateTime?)null)
-                .SetProperty(car => car.PaymentCompletedAt, (DateTime?)null)
+                .SetProperty(car => car.PaymentConfirmedAt, (DateTime?)null)
                 .SetProperty(car => car.PaymentBarrierOpenedAt, (DateTime?)null));
 
         return updatedCount == 1
@@ -403,7 +401,7 @@ public partial class ParkingService(ParkoDbContext db)
         var car = await _db.Cars.FirstOrDefaultAsync(existingCar => existingCar.Id == id);
         if (car == null || car.ReleaseTime != null || car.IsVip ||
             string.IsNullOrWhiteSpace(car.OwnerUserId) || !car.PaymentRequestedAt.HasValue ||
-            car.PaymentCompletedAt.HasValue || car.PaymentRejectedAt.HasValue ||
+            car.PaymentConfirmedAt.HasValue || car.PaymentRejectedAt.HasValue ||
             !IsSupportedPaymentMethod(car.PaymentRequestMethod))
         {
             return (false, "There is no pending payment request for this vehicle.");
@@ -411,9 +409,7 @@ public partial class ParkingService(ParkoDbContext db)
 
         var verifiedAt = DateTime.UtcNow;
         var amount = Price((verifiedAt - car.EntryTime).TotalMinutes);
-        car.PaymentApprovedAt = verifiedAt;
-        car.PaymentQuote = amount;
-        car.PaymentCompletedAt = verifiedAt;
+        car.PaymentConfirmedAt = verifiedAt;
         car.Price = amount;
 
         var shift = await _db.CashRegisterShifts
@@ -453,8 +449,8 @@ public partial class ParkingService(ParkoDbContext db)
 
         var updatedCount = await _db.Cars
             .Where(car => car.Id == id && !car.IsVip && car.ReleaseTime == null &&
-                car.PaymentRequestedAt != null && car.PaymentApprovedAt == null &&
-                car.PaymentRejectedAt == null && car.PaymentCompletedAt == null)
+                car.PaymentRequestedAt != null && car.PaymentRejectedAt == null &&
+                car.PaymentConfirmedAt == null)
             .ExecuteUpdateAsync(updates => updates
                 .SetProperty(car => car.PaymentRejectedAt, DateTime.UtcNow));
 
@@ -473,14 +469,12 @@ public partial class ParkingService(ParkoDbContext db)
         var updatedCount = await _db.Cars
             .Where(car => car.Id == id && car.OwnerUserId == ownerId && !car.IsVip &&
                 car.ReleaseTime == null && car.PaymentRequestedAt != null &&
-                car.PaymentRejectedAt == null && car.PaymentCompletedAt == null)
+                car.PaymentRejectedAt == null && car.PaymentConfirmedAt == null)
             .ExecuteUpdateAsync(updates => updates
                 .SetProperty(car => car.PaymentRequestMethod, (string?)null)
                 .SetProperty(car => car.PaymentRequestedAt, (DateTime?)null)
-                .SetProperty(car => car.PaymentApprovedAt, (DateTime?)null)
-                .SetProperty(car => car.PaymentQuote, (decimal?)null)
                 .SetProperty(car => car.PaymentRejectedAt, (DateTime?)null)
-                .SetProperty(car => car.PaymentCompletedAt, (DateTime?)null)
+                .SetProperty(car => car.PaymentConfirmedAt, (DateTime?)null)
                 .SetProperty(car => car.PaymentBarrierOpenedAt, (DateTime?)null));
 
         return updatedCount == 1
@@ -498,12 +492,10 @@ public partial class ParkingService(ParkoDbContext db)
         var updatedCount = await _db.Cars
             .Where(car => car.Id == id && car.OwnerUserId == ownerId && !car.IsVip &&
                 car.ReleaseTime == null && car.PaymentRejectedAt != null &&
-                car.PaymentCompletedAt == null)
+                car.PaymentConfirmedAt == null)
             .ExecuteUpdateAsync(updates => updates
                 .SetProperty(car => car.PaymentRequestMethod, (string?)null)
                 .SetProperty(car => car.PaymentRequestedAt, (DateTime?)null)
-                .SetProperty(car => car.PaymentApprovedAt, (DateTime?)null)
-                .SetProperty(car => car.PaymentQuote, (decimal?)null)
                 .SetProperty(car => car.PaymentRejectedAt, (DateTime?)null));
 
         return updatedCount == 1
@@ -520,7 +512,7 @@ public partial class ParkingService(ParkoDbContext db)
 
         var updatedCount = await _db.Cars
             .Where(car => car.Id == id && car.OwnerUserId == ownerId && !car.IsVip &&
-                car.ReleaseTime == null && car.PaymentCompletedAt != null &&
+                car.ReleaseTime == null && car.PaymentConfirmedAt != null &&
                 car.PaymentBarrierOpenedAt == null)
             .ExecuteUpdateAsync(updates => updates
                 .SetProperty(car => car.PaymentBarrierOpenedAt, DateTime.UtcNow));
@@ -539,20 +531,20 @@ public partial class ParkingService(ParkoDbContext db)
 
         await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var car = await _db.Cars.FirstOrDefaultAsync(existingCar => existingCar.Id == id);
-        if (car == null || car.IsVip || car.ReleaseTime != null || !car.PaymentCompletedAt.HasValue)
+        if (car == null || car.IsVip || car.ReleaseTime != null || !car.PaymentConfirmedAt.HasValue)
         {
             return (false, "An administrator must verify payment before checkout.");
         }
 
         var checkoutTime = DateTime.UtcNow;
-        var overtimeMinutes = simMinutes ?? Math.Max(0d, (checkoutTime - car.PaymentCompletedAt!.Value).TotalMinutes);
+        var overtimeMinutes = simMinutes ?? Math.Max(0d, (checkoutTime - car.PaymentConfirmedAt!.Value).TotalMinutes);
         var releasedAt = simMinutes.HasValue
-            ? car.PaymentCompletedAt.Value.AddMinutes(simMinutes.Value)
+            ? car.PaymentConfirmedAt.Value.AddMinutes(simMinutes.Value)
             : checkoutTime;
         var overtimeCharge = ParkingPricing.CalculateOvertime(overtimeMinutes);
         if (overtimeCharge > 0m)
         {
-            car.Price = (car.Price ?? car.PaymentQuote ?? 0m) + overtimeCharge;
+            car.Price = (car.Price ?? 0m) + overtimeCharge;
             var shift = await _db.CashRegisterShifts.FirstOrDefaultAsync(existingShift => existingShift.ClosedAt == null);
             if (shift == null)
             {
@@ -675,7 +667,11 @@ public partial class ParkingService(ParkoDbContext db)
         var monthlyUpdatedCount = await _db.VipPoints
             .Where(point => point.Id == vipPointId.Value && point.Points > 0)
             .ExecuteUpdateAsync(updates => updates
-                .SetProperty(point => point.Points, point => point.Points - 1));
+                .SetProperty(point => point.Points, point => point.Points - 1)
+                .SetProperty(point => point.LowPointsAlertPending,
+                    point => !point.LowPointsAlertSent && point.AddedPoints == 4 - point.Points)
+                .SetProperty(point => point.LowPointsAlertSent,
+                    point => point.LowPointsAlertSent || point.AddedPoints == 4 - point.Points));
 
         if (monthlyUpdatedCount == 1)
         {
@@ -685,7 +681,11 @@ public partial class ParkingService(ParkoDbContext db)
         var addedUpdatedCount = await _db.VipPoints
             .Where(point => point.Id == vipPointId.Value && point.AddedPoints > 0)
             .ExecuteUpdateAsync(updates => updates
-                .SetProperty(point => point.AddedPoints, point => point.AddedPoints - 1));
+                .SetProperty(point => point.AddedPoints, point => point.AddedPoints - 1)
+                .SetProperty(point => point.LowPointsAlertPending,
+                    point => !point.LowPointsAlertSent && point.AddedPoints == 4 - point.Points)
+                .SetProperty(point => point.LowPointsAlertSent,
+                    point => point.LowPointsAlertSent || point.AddedPoints == 4 - point.Points));
 
         return addedUpdatedCount == 1;
     }

@@ -13,6 +13,10 @@
         {
             <div class="alert alert-danger" role="alert">@errorMessage</div>
         }
+        @if (TempData["LowPointsAlert"] is string lowPointsMessage)
+        {
+            <div class="alert alert-warning" role="alert">@lowPointsMessage</div>
+        }
         <div class="table-responsive">
             <table class="table table-striped table-hover align-middle">
                 <thead>
@@ -40,10 +44,17 @@
                                 }
                                 else
                                 {
-                                    <span><strong>VIP @client.VipPoint.PlanAllowance</strong></span><br />
-                                    <span>Monthly: @client.VipPoint.Points.ToString("D2") / @client.VipPoint.PlanAllowance</span><br />
-                                    <span>VIP Adding: @client.VipPoint.AddedPoints.ToString("D2")</span><br />
-                                    <small class="text-secondary">@client.VipPoint.ChargingDays days until reset</small>
+                                    @if (client.VipPoint.TotalAvailablePoints == 0)
+                                    {
+                                        <strong>No points</strong>
+                                    }
+                                    else
+                                    {
+                                        <span><strong>VIP @client.VipPoint.PlanAllowance</strong></span><br />
+                                        <span>Monthly: @client.VipPoint.Points.ToString("D2") / @client.VipPoint.PlanAllowance</span><br />
+                                        <span>VIP Adding: @client.VipPoint.AddedPoints.ToString("D2")</span><br />
+                                        <small class="text-secondary">@client.VipPoint.ChargingDays days until reset</small>
+                                    }
                                 }
                             </td>
                             <td>

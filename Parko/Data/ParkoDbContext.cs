@@ -48,7 +48,6 @@ namespace Parko.Data
             modelBuilder.Entity<Car>().Property(c => c.Price).HasColumnType("decimal(8,2)");
             modelBuilder.Entity<CashRegisterShift>().Property(shift => shift.Total).HasColumnType("decimal(12,2)");
             modelBuilder.Entity<CashRegisterPayment>().Property(payment => payment.Amount).HasColumnType("decimal(8,2)");
-            modelBuilder.Entity<Car>().Property(car => car.PaymentQuote).HasColumnType("decimal(8,2)");
             modelBuilder.Entity<VipPoint>().Property(point => point.Plan)
                 .HasDefaultValue(VipSubscriptionPlan.Vip40)
                 .HasSentinel(VipSubscriptionPlan.Vip40);

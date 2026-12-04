@@ -58,11 +58,11 @@
                 <td>@c.EntryTime.ToLocalTime().ToString("g")</td>
                 <td>@c.ReleaseTime?.ToLocalTime().ToString("g")</td>
                 <td>
-                    @if (c.PaymentCompletedAt.HasValue && c.ReleaseTime == null)
+                    @if (c.PaymentConfirmedAt.HasValue && c.ReleaseTime == null)
                     {
                         <label class="visually-hidden" for="overtime-minutes-@c.Id">Minutes to add</label>
                         <input id="overtime-minutes-@c.Id" form="checkout-payment-@c.Id" type="number" name="additionalMinutes" min="0" class="form-control form-control-sm" style="width: 9rem" placeholder="Add minutes" aria-label="Minutes to add after payment">
-                        <small class="d-block text-secondary">Elapsed: @Math.Ceiling(Math.Max(0d, (DateTime.UtcNow - c.PaymentCompletedAt.Value).TotalMinutes)) min</small>
+                        <small class="d-block text-secondary">Elapsed: @Math.Ceiling(Math.Max(0d, (DateTime.UtcNow - c.PaymentConfirmedAt.Value).TotalMinutes)) min</small>
                         <small class="text-secondary">0.02 € / min</small>
                     }
                     else if (c.ReleaseTime == null)
@@ -70,10 +70,6 @@
                         <label class="visually-hidden" for="added-minutes-@c.Id">Minutes to add</label>
                         <input id="added-minutes-@c.Id" form="checkout-direct-@c.Id" type="number" name="additionalMinutes" min="0" class="form-control form-control-sm" style="width: 9rem" placeholder="Add minutes" aria-label="Additional parking minutes">
                         <small class="text-secondary">0.02 € / min</small>
-                    }
-                    else if (c.PaymentCompletedAt.HasValue && c.ReleaseTime == null)
-                    {
-                        <small class="text-secondary">Elapsed: @Math.Ceiling(Math.Max(0d, (DateTime.UtcNow - c.PaymentCompletedAt.Value).TotalMinutes)) min</small>
                     }
                     else
                     {
@@ -85,19 +81,11 @@
                 <td>
                     @if (c.ReleaseTime == null)
                     {
-                        if (!c.IsVip && !string.IsNullOrWhiteSpace(c.OwnerUserId) && c.PaymentRequestedAt.HasValue && !c.PaymentCompletedAt.HasValue)
+                        if (!c.IsVip && !string.IsNullOrWhiteSpace(c.OwnerUserId) && c.PaymentRequestedAt.HasValue && !c.PaymentConfirmedAt.HasValue)
                         {
                             if (c.PaymentRejectedAt.HasValue)
                             {
                                 <span class="text-secondary">Transaction not completed — waiting for customer OK</span>
-                            }
-                            else if (c.PaymentApprovedAt.HasValue)
-                            {
-                                <span class="text-secondary">Legacy payment request needs manual verification.</span>
-                                <form asp-controller="Parking" asp-action="ApprovePaymentRequest" method="post">
-                                    <input type="hidden" name="id" value="@c.Id">
-                                    <button type="submit" class="btn btn-primary btn-sm">Confirm payment received</button>
-                                </form>
                             }
                             else
                             {
@@ -125,7 +113,7 @@
                                 <button type="submit" class="btn btn-outline-primary btn-sm">Check out manually</button>
                             </form>
                         }
-                        else if (c.PaymentCompletedAt.HasValue)
+                        else if (c.PaymentConfirmedAt.HasValue)
                         {
                             <form id="checkout-payment-@c.Id" asp-controller="Parking" asp-action="ClosePaymentBarrier" method="post"
                                   onsubmit="return confirm('Confirm the vehicle has exited and close the barrier?');">

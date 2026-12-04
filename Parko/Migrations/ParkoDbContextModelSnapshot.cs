@@ -17,7 +17,7 @@ namespace Parko.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.31")
+                .HasAnnotation("ProductVersion", "8.0.34")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -285,12 +285,6 @@ namespace Parko.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
-                    b.Property<DateTime?>("VipBarrierOpenedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<DateTime?>("VipExitRequestedAt")
-                        .HasColumnType("datetime2");
-
                     b.HasKey("Id");
 
                     b.HasIndex("OwnerUserId");
@@ -387,7 +381,7 @@ namespace Parko.Migrations
                         new
                         {
                             Id = 1,
-                            StartedAt = new DateTime(2026, 11, 22, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            StartedAt = new DateTime(2026, 11, 22, 0, 0, 0, 0, DateTimeKind.Utc),
                             Total = 0m
                         });
                 });
@@ -917,6 +911,12 @@ namespace Parko.Migrations
 
                     b.Property<DateTime>("LastReset")
                         .HasColumnType("datetime2");
+
+                    b.Property<bool>("LowPointsAlertPending")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("LowPointsAlertSent")
+                        .HasColumnType("bit");
 
                     b.Property<int>("Plan")
                         .ValueGeneratedOnAdd()

@@ -167,8 +167,8 @@ public class ParkingServiceValidationTests
         Assert.True((await service.ClosePaymentBarrierAsync(car.Id, 10)).ok);
 
         car = await db.Cars.SingleAsync();
-        Assert.Equal(car.PaymentCompletedAt!.Value.AddMinutes(10), car.ReleaseTime);
-        Assert.NotNull(car.PaymentCompletedAt);
+        Assert.Equal(car.PaymentConfirmedAt!.Value.AddMinutes(10), car.ReleaseTime);
+        Assert.NotNull(car.PaymentConfirmedAt);
         Assert.NotNull(car.PaymentBarrierOpenedAt);
         Assert.Equal(1.40m, car.Price);
         Assert.Equal(1.40m, (await db.CashRegisterShifts.SingleAsync()).Total);
@@ -242,8 +242,7 @@ public class ParkingServiceValidationTests
         {
             Vehicle = "CA1234AB", Model = "TOYOTA", OwnerUserId = owner.Id,
             EntryTime = DateTime.UtcNow.AddHours(-1), ParkingSpaceId = 1,
-            PaymentRequestMethod = "CARD", PaymentRequestedAt = DateTime.UtcNow.AddMinutes(-30),
-            PaymentApprovedAt = DateTime.UtcNow.AddMinutes(-20), PaymentQuote = 1.20m
+            PaymentRequestMethod = "CARD", PaymentRequestedAt = DateTime.UtcNow.AddMinutes(-30)
         };
         db.Cars.Add(car);
         await db.SaveChangesAsync();
@@ -253,7 +252,7 @@ public class ParkingServiceValidationTests
         Assert.True(result.ok);
         Assert.NotNull(car.ReleaseTime);
         Assert.Null(car.PaymentRequestedAt);
-        Assert.Null(car.PaymentQuote);
+        Assert.Null(car.PaymentRequestMethod);
         Assert.Equal(1.20m, car.Price);
         Assert.Equal("CASH", (await db.CashRegisterPayments.SingleAsync()).PaymentMethod);
     }

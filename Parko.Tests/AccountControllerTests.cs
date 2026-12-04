@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Moq;
+using MyTested.AspNetCore.Mvc;
 using Parko.Controllers;
 using Parko.Models;
 using Parko.Services;
@@ -12,6 +13,27 @@ namespace Parko.Tests;
 
 public class AccountControllerTests
 {
+    [Fact]
+    public void Login_returns_the_login_view_and_model()
+        => MyController<AccountController>
+            .Instance(instance => instance
+                .WithDependencies(Mock.Of<IAccountService>()))
+            .Calling(controller => controller.Login((string?)null))
+            .ShouldReturn()
+            .View(result => result
+                .WithModelOfType<LoginViewModel>()
+                .Passing(model => Assert.Null(model.ReturnUrl)));
+
+    [Fact]
+    public void Register_returns_the_registration_view_and_model()
+        => MyController<AccountController>
+            .Instance(instance => instance
+                .WithDependencies(Mock.Of<IAccountService>()))
+            .Calling(controller => controller.Register())
+            .ShouldReturn()
+            .View(result => result
+                .WithModelOfType<RegisterViewModel>());
+
     [Fact]
     public async Task Login_redirects_to_a_local_return_url_after_success()
     {

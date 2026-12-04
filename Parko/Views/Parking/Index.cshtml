@@ -226,9 +226,8 @@ else
                                             data-active="@(!car.ReleaseTime.HasValue ? "true" : "false")"
                                             data-is-vip="@(car.IsVip ? "true" : "false")"
                                             data-payment-requested="@(car.PaymentRequestedAt.HasValue ? "true" : "false")"
-                                            data-payment-approved="@(car.PaymentApprovedAt.HasValue ? "true" : "false")"
                                             data-payment-rejected="@(car.PaymentRejectedAt.HasValue ? "true" : "false")"
-                                            data-payment-completed="@(car.PaymentCompletedAt.HasValue ? "true" : "false")"
+                                            data-payment-confirmed="@(car.PaymentConfirmedAt.HasValue ? "true" : "false")"
                                             data-payment-barrier-open="@(car.PaymentBarrierOpenedAt.HasValue ? "true" : "false")"
                                             data-payment-method="@(car.PaymentRequestMethod ?? "")">
                                             <td>@car.Vehicle</td>
@@ -241,7 +240,7 @@ else
                                                 {
                                                     <span class="badge bg-warning text-dark">VIP</span>
                                                 }
-                                                else if (car.PaymentCompletedAt.HasValue && car.Price.HasValue)
+                                                else if (car.PaymentConfirmedAt.HasValue && car.Price.HasValue)
                                                 {
                                                     <span>@car.Price.Value.ToString("F2") € — paid</span>
                                                 }
@@ -281,7 +280,7 @@ else
                                                         </form>
                                                     </div>
                                                 }
-                                                else if (!car.ReleaseTime.HasValue && car.PaymentCompletedAt.HasValue)
+                                                else if (!car.ReleaseTime.HasValue && car.PaymentConfirmedAt.HasValue)
                                                 {
                                                     if (!car.PaymentBarrierOpenedAt.HasValue)
                                                     {
@@ -294,10 +293,6 @@ else
                                                     {
                                                         <span class="text-success">Barrier open — waiting for administrator to close it</span>
                                                     }
-                                                }
-                                                else if (!car.ReleaseTime.HasValue && car.PaymentApprovedAt.HasValue && car.PaymentQuote.HasValue)
-                                                {
-                                                    <span class="text-secondary">Payment has not been verified yet. Please ask the administrator to confirm it.</span>
                                                 }
                                                 else if (!car.ReleaseTime.HasValue && car.PaymentRequestedAt.HasValue)
                                                 {
@@ -369,8 +364,7 @@ else
         function renderedParkingState() {
             return [...document.querySelectorAll('#my-parking-history tbody tr[data-active="true"]')]
                 .map(row => [row.dataset.carId, row.dataset.isVip, row.dataset.paymentRequested,
-                    row.dataset.paymentApproved, row.dataset.paymentRejected,
-                    row.dataset.paymentCompleted, row.dataset.paymentBarrierOpen,
+                    row.dataset.paymentRejected, row.dataset.paymentConfirmed, row.dataset.paymentBarrierOpen,
                     row.dataset.paymentMethod].join(':'))
                 .sort()
                 .join('|');
@@ -384,8 +378,8 @@ else
                 const vehicles = await response.json();
                 const currentState = vehicles
                     .map(car => [car.id, String(car.isVip).toLowerCase(), String(car.paymentRequested).toLowerCase(),
-                        String(car.paymentApproved).toLowerCase(), String(car.paymentRejected).toLowerCase(),
-                        String(car.paymentCompleted).toLowerCase(), String(car.paymentBarrierOpened).toLowerCase(),
+                        String(car.paymentRejected).toLowerCase(), String(car.paymentConfirmed).toLowerCase(),
+                        String(car.paymentBarrierOpened).toLowerCase(),
                         car.paymentMethod ?? ''].join(':'))
                     .sort()
                     .join('|');

@@ -248,9 +248,8 @@ public class ParkingController : Controller
                 car.Id,
                 car.IsVip,
                 PaymentRequested = car.PaymentRequestedAt != null,
-                PaymentApproved = car.PaymentApprovedAt != null,
                 PaymentRejected = car.PaymentRejectedAt != null,
-                PaymentCompleted = car.PaymentCompletedAt != null,
+                PaymentConfirmed = car.PaymentConfirmedAt != null,
                 PaymentBarrierOpened = car.PaymentBarrierOpenedAt != null,
                 PaymentMethod = car.PaymentRequestMethod
             })

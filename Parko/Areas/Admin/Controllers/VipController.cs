@@ -33,6 +33,19 @@ public class VipController : Controller
             .ThenBy(client => client.FirstName)
             .ToListAsync();
 
+        var lowPointClients = clients
+            .Where(client => client.VipPoint?.LowPointsAlertPending == true)
+            .ToList();
+        if (lowPointClients.Count > 0)
+        {
+            TempData["LowPointsAlert"] = $"Remaining 3 VIP points: {string.Join(", ", lowPointClients.Select(client => $"{client.FirstName} {client.LastName}"))}.";
+            foreach (var client in lowPointClients)
+            {
+                client.VipPoint!.LowPointsAlertPending = false;
+            }
+            await _db.SaveChangesAsync();
+        }
+
         return View(clients);
     }
 
@@ -175,6 +188,8 @@ public class VipController : Controller
                 client.VipPoint.Plan = input.Plan;
                 client.VipPoint.Points = (int)input.Plan;
                 client.VipPoint.LastReset = DateTime.Now;
+                client.VipPoint.LowPointsAlertPending = false;
+                client.VipPoint.LowPointsAlertSent = false;
             }
 
             client.VipPoint.AddedPoints += input.AdditionalPointsToAdd;

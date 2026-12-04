@@ -15,6 +15,8 @@ public class VipPoint
     [Range(0, int.MaxValue)]
     public int AddedPoints { get; set; }
     public DateTime LastReset { get; set; } = DateTime.Now;
+    public bool LowPointsAlertPending { get; set; }
+    public bool LowPointsAlertSent { get; set; }
 
     [NotMapped]
     public int PlanAllowance => (int)Plan;
