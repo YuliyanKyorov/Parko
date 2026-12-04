@@ -1,0 +1,275 @@
+@model LoginViewModel
+@{
+    ViewData["Title"] = "Parko";
+    ViewData["MainClass"] = "container-fluid p-0";
+    var showParkingCountdown = TempData["ShowParkingCountdown"] is true;
+}
+
+<style>
+    .home-guide .accordion-item {
+        border: 0;
+        background: transparent;
+        margin-bottom: 0.5rem;
+    }
+
+    .home-guide .accordion-button {
+        gap: 0.75rem;
+        border: 1px solid rgba(255, 255, 255, 0.9);
+        border-radius: 0.375rem !important;
+        background: rgba(25, 105, 220, 0.55);
+        color: #fff;
+        box-shadow: none;
+    }
+
+    .home-guide .accordion-button:not(.collapsed) {
+        background: rgba(25, 105, 220, 0.75);
+        color: #fff;
+    }
+
+    .home-guide .accordion-button::after {
+        width: auto;
+        height: auto;
+        margin-left: auto;
+        background-image: none;
+        content: "+";
+        color: #fff;
+        font-size: 1.4rem;
+        line-height: 1;
+    }
+
+    .home-guide .accordion-button:not(.collapsed)::after {
+        background-image: none;
+        content: "−";
+        transform: none;
+    }
+
+    .home-guide .accordion-body {
+        margin-top: 0.5rem;
+        border-radius: 0.375rem;
+        background: rgba(0, 64, 150, 0.65);
+        color: #fff;
+    }
+
+    .home-guide .accordion-body p:last-child,
+    .home-guide .accordion-body ol:last-child,
+    .home-guide .accordion-body ul:last-child {
+        margin-bottom: 0;
+    }
+</style>
+
+<section class="position-relative d-flex align-items-center min-vh-100 overflow-hidden bg-dark text-white">
+    <img src="~/images/parking-hero.jpg" alt="" class="position-absolute top-0 start-0 w-100 h-100 object-fit-cover">
+    <div class="position-absolute top-0 start-0 w-100 h-100 bg-dark bg-opacity-50"></div>
+
+    <div class="container-fluid position-relative py-5">
+        <div class="row align-items-center g-4">
+            <div class="col-12 col-lg-9">
+                <div class="row justify-content-center">
+                    <div class="col-12 col-md-8 col-lg-7 col-xl-6">
+                        <div class="card border-0 shadow-lg rounded-4 overflow-hidden text-body">
+                            @if (User.Identity?.IsAuthenticated == true)
+                            {
+                                <div class="bg-primary text-center py-1">
+                                    <span class="fw-semibold text-white">Welcome</span>
+                                </div>
+                                <div class="card-body p-3 p-md-4">
+                                    <h1 class="h3 text-primary fw-bold mb-1">Hello, @User.Identity.Name!</h1>
+                                    <p class="text-secondary mb-3">Read the guide on the right to learn how Parko works, then choose what you would like to do.</p>
+                                    @if (showParkingCountdown)
+                                    {
+                                        <p id="parkingCountdownStatus" class="mb-3 fw-semibold text-primary" role="status" aria-live="polite">
+                                            Opening Parking spaces in <span id="parkingCountdown">5</span>…
+                                        </p>
+                                        <div id="welcomeChoices" class="d-none d-flex gap-2">
+                                            <a asp-controller="Parking" asp-action="Index" class="btn btn-success text-white">Enter</a>
+                                            <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                                                <button type="submit" class="btn btn-danger text-white">Exit</button>
+                                            </form>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="bg-primary text-center py-1">
+                                    <span class="fw-semibold text-white">Log in</span>
+                                    <span class="text-white-50 px-2">|</span>
+                                    <a asp-controller="Account" asp-action="Register" class="link-light text-decoration-none">Register</a>
+                                </div>
+                                <div class="card-body p-3 p-md-4">
+                                    <h1 class="h3 text-primary fw-bold mb-1">Welcome to Parko</h1>
+                                    <p class="text-secondary mb-3">Log in to continue.</p>
+                                    <form asp-controller="Account" asp-action="Login" method="post">
+                                        @if (!ViewData.ModelState.IsValid)
+                                        {
+                                            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+                                        }
+                                        <div class="mb-2">
+                                            <label asp-for="Login" class="form-label"></label>
+                                            <input asp-for="Login" class="form-control" autocomplete="username" />
+                                            <span asp-validation-for="Login" class="text-danger small"></span>
+                                        </div>
+                                        <div class="mb-2">
+                                            <label asp-for="Password" class="form-label"></label>
+                                            <input asp-for="Password" class="form-control" autocomplete="current-password" />
+                                            <span asp-validation-for="Password" class="text-danger small"></span>
+                                        </div>
+                                        <div class="form-check mb-3">
+                                            <input asp-for="RememberMe" class="form-check-input" />
+                                            <label asp-for="RememberMe" class="form-check-label"></label>
+                                        </div>
+                                        <button type="submit" class="btn btn-warning btn-sm fw-semibold px-3">Log in</button>
+                                        <a asp-controller="Account" asp-action="Register" class="btn btn-outline-primary btn-sm ms-2">Create an account</a>
+                                    </form>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row align-items-center mt-5">
+                    <div class="col-auto">
+                        <span class="d-inline-flex align-items-center justify-content-center rounded-4 bg-primary p-3 fs-1" aria-hidden="true">🅿️🚘</span>
+                    </div>
+                    <div class="col">
+                        <h2 class="display-5 fw-bold mb-0">Parking System</h2>
+                        <p class="fs-5 text-white-50 mb-0">Easier parking. Better management.</p>
+                    </div>
+                </div>
+            </div>
+
+            <aside class="col-12 col-lg-3">
+                <div class="home-guide rounded-4 bg-primary bg-opacity-75 p-3 p-xl-4 shadow">
+                    <div class="accordion" id="homeGuide">
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="guide-registration-heading">
+                                <button class="accordion-button" type="button" data-bs-toggle="collapse"
+                                        data-bs-target="#guide-registration" aria-expanded="true"
+                                        aria-controls="guide-registration">
+                                    <span aria-hidden="true">🚘</span>
+                                    <span class="fw-semibold">Vehicle registration</span>
+                                </button>
+                            </h2>
+                            <div id="guide-registration" class="accordion-collapse collapse show"
+                                 aria-labelledby="guide-registration-heading" data-bs-parent="#homeGuide">
+                                <div class="accordion-body">
+                                    <ol class="ps-3">
+                                        <li>Select <strong>Register</strong> and complete the form to create your user account.</li>
+                                        <li>Sign in using <strong>Log in</strong>.</li>
+                                        <li>Open <strong>Parking spaces</strong>, choose an available space, and enter your vehicle's license plate and model.</li>
+                                        <li>Select <strong>Park vehicle</strong> to register your vehicle in the chosen space.</li>
+                                    </ol>
+                                    <p>If you need help, administrators can register vehicles from the Admin dashboard.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="guide-spaces-heading">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                        data-bs-target="#guide-spaces" aria-expanded="false" aria-controls="guide-spaces">
+                                    <span aria-hidden="true">🅿️</span>
+                                    <span class="fw-semibold">Parking space management</span>
+                                </button>
+                            </h2>
+                            <div id="guide-spaces" class="accordion-collapse collapse"
+                                 aria-labelledby="guide-spaces-heading" data-bs-parent="#homeGuide">
+                                <div class="accordion-body">
+                                    <p>The parking map shows all 100 spaces. Green spaces are available, red spaces are occupied, and yellow spaces are occupied by VIP vehicles.</p>
+                                    <p>Select a green space on the map or from the space list before parking. Occupied spaces cannot be selected.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="guide-time-heading">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                        data-bs-target="#guide-time" aria-expanded="false" aria-controls="guide-time">
+                                    <span aria-hidden="true">⏱️</span>
+                                    <span class="fw-semibold">Time and price tracking</span>
+                                </button>
+                            </h2>
+                            <div id="guide-time" class="accordion-collapse collapse"
+                                 aria-labelledby="guide-time-heading" data-bs-parent="#homeGuide">
+                                <div class="accordion-body">
+                                    <p>The system records when a vehicle enters and leaves and calculates the parking fee at checkout.</p>
+                                    <p>The first 15 minutes are free. Standard rates are €1.20 per hour for the first 6 billable hours, €1.00 per hour for the next 6, then €12.00 per day. VIP parking is €1.20 per hour when no VIP point is used.</p>
+                                    <p>After paying, you have 10 minutes to leave the parking lot.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="guide-vip-heading">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                        data-bs-target="#guide-vip" aria-expanded="false" aria-controls="guide-vip">
+                                    <span aria-hidden="true">⭐</span>
+                                    <span class="fw-semibold">VIP cards and points</span>
+                                </button>
+                            </h2>
+                            <div id="guide-vip" class="accordion-collapse collapse"
+                                 aria-labelledby="guide-vip-heading" data-bs-parent="#homeGuide">
+                                <div class="accordion-body">
+                                    <p>Administrators manage VIP clients and their registered vehicles. Points are added on the first day of each month:</p>
+                                    <ul>
+                                        <li><strong>Basic</strong> – 40 points</li>
+                                        <li><strong>Standard</strong> – 60 points</li>
+                                        <li><strong>Premium</strong> – 80 points</li>
+                                        <li><strong>No limit</strong> – unlimited plan</li>
+                                    </ul>
+                                    <p>One point is used for each VIP vehicle parking visit. If no points are available, the VIP hourly rate applies.</p>
+                                    <p>For plan prices and terms, contact the parking administrator at <a class="link-light fw-semibold" href="tel:+359878770011">0878 770011</a>.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="guide-security-heading">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                        data-bs-target="#guide-security" aria-expanded="false" aria-controls="guide-security">
+                                    <span aria-hidden="true">🛡️</span>
+                                    <span class="fw-semibold">Security and control</span>
+                                </button>
+                            </h2>
+                            <div id="guide-security" class="accordion-collapse collapse"
+                                 aria-labelledby="guide-security-heading" data-bs-parent="#homeGuide">
+                                <div class="accordion-body">
+                                    <p>Each customer uses a personal account to register a vehicle. Only administrators can check vehicles in and out, manage user accounts, and update VIP records.</p>
+                                    <p>If you have a problem, call <a class="link-light fw-semibold" href="tel:+359878770011">0878 770011</a> or ask the parking administrator for help.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    @if (showParkingCountdown)
+    {
+        <script>
+            (() => {
+                const countdown = document.getElementById("parkingCountdown");
+                const status = document.getElementById("parkingCountdownStatus");
+                const choices = document.getElementById("welcomeChoices");
+                if (!countdown || !status || !choices) return;
+
+                let seconds = 5;
+                const timer = window.setInterval(() => {
+                    seconds -= 1;
+                    if (seconds === 0) {
+                        window.clearInterval(timer);
+                        countdown.textContent = "0";
+                        status.setAttribute("hidden", "hidden");
+                        choices.classList.remove("d-none");
+                        return;
+                    }
+
+                    countdown.textContent = seconds.toString();
+                }, 1000);
+            })();
+        </script>
+    }
+}

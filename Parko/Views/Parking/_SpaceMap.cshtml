@@ -1,0 +1,51 @@
+@model ParkingSpaceMapViewModel
+
+<div class="parking-lot-map" aria-label="Parking space status">
+    @for (var rowIndex = 0; rowIndex < 5; rowIndex++)
+    {
+        var rowSpaces = Model.Spaces.Skip(rowIndex * 20).Take(20).ToList();
+        if (rowSpaces.Count == 0)
+        {
+            continue;
+        }
+
+        <div class="parking-lane">
+            @foreach (var space in rowSpaces)
+            {
+                var colorClass = space.IsVip
+                    ? "btn-warning"
+                    : space.IsOccupied
+                        ? "btn-danger"
+                        : "btn-success";
+                var status = space.IsVip ? "VIP" : space.IsOccupied ? "Occupied" : "Available";
+
+                <div class="parking-space">
+                    <button type="button"
+                            class="btn @colorClass parking-space-button @(Model.IsInteractive ? "parking-space-choice" : "")"
+                            data-space-id="@space.Id"
+                            data-occupied="@space.IsOccupied"
+                            aria-label="Space @space.Id: @status"
+                            aria-pressed="false"
+                            disabled="@(!Model.IsInteractive)">
+                        <span class="parking-space-number">@space.Id</span>
+                    </button>
+                    @if (space.IsOccupied && Model.ShowVehicleDetails)
+                    {
+                        <span class="parking-space-tooltip" role="tooltip">
+                            <span><strong>License plate</strong>: @space.Vehicle</span>
+                            <span><strong>Model</strong>: @space.Model</span>
+                        </span>
+                    }
+                </div>
+            }
+        </div>
+
+        @if (rowIndex < 4)
+        {
+            <div class="parking-driving-lane @(rowIndex % 2 == 0 ? "direction-left" : "direction-right")"
+                 aria-hidden="true">
+                <span class="parking-arrow"></span>
+            </div>
+        }
+    }
+</div>
