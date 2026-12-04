@@ -20,8 +20,8 @@
             </div>
 
             <div class="d-flex flex-wrap justify-content-between gap-2 border-bottom pb-3 mb-3">
-                <span>From: @Model.Shift.StartedAt.ToString("g")</span>
-                <span>To: @(Model.Shift.ClosedAt?.ToString("g") ?? "Current")</span>
+                <span>From: @Model.Shift.StartedAt.ToLocalTime().ToString("g")</span>
+                <span>To: @(Model.Shift.ClosedAt?.ToLocalTime().ToString("g") ?? "Current")</span>
             </div>
 
             @if (Model.Shift.Payments.Count == 0)
@@ -46,7 +46,7 @@
                             @foreach (var payment in Model.Shift.Payments)
                             {
                                 <tr>
-                                    <td>@payment.PaidAt.ToString("g")</td>
+                                    <td>@payment.PaidAt.ToLocalTime().ToString("g")</td>
                                     <td>@payment.Vehicle</td>
                                     <td>@payment.Model</td>
                                     <td>@(payment.UserName ?? "—")</td>
@@ -94,7 +94,7 @@
                     {
                         <a asp-action="CashReport" asp-route-id="@previousShift.Id"
                            class="list-group-item list-group-item-action d-flex justify-content-between gap-3">
-                            <span>Report #@previousShift.Id — @previousShift.StartedAt.ToString("g") to @previousShift.ClosedAt?.ToString("g")</span>
+                            <span>Report #@previousShift.Id — @previousShift.StartedAt.ToLocalTime().ToString("g") to @previousShift.ClosedAt?.ToLocalTime().ToString("g")</span>
                             <strong>@previousShift.Total.ToString("F2") €</strong>
                         </a>
                     }

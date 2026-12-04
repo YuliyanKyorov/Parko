@@ -2,6 +2,7 @@
 @{
     ViewData["Title"] = "Parko";
     ViewData["MainClass"] = "container-fluid p-0";
+    var showParkingCountdown = TempData["ShowParkingCountdown"] is true;
 }
 
 <style>
@@ -69,12 +70,23 @@
                             @if (User.Identity?.IsAuthenticated == true)
                             {
                                 <div class="bg-primary text-center py-1">
-                                    <span class="fw-semibold text-white">Log in</span>
+                                    <span class="fw-semibold text-white">Welcome</span>
                                 </div>
                                 <div class="card-body p-3 p-md-4">
                                     <h1 class="h3 text-primary fw-bold mb-1">Hello, @User.Identity.Name!</h1>
-                                    <p class="text-secondary mb-3">Welcome back to Parko.</p>
-                                    <a asp-controller="Parking" asp-action="Index" class="btn btn-warning fw-semibold px-4">Go to parking</a>
+                                    <p class="text-secondary mb-3">Read the guide on the right to learn how Parko works, then choose what you would like to do.</p>
+                                    @if (showParkingCountdown)
+                                    {
+                                        <p id="parkingCountdownStatus" class="mb-3 fw-semibold text-primary" role="status" aria-live="polite">
+                                            Opening Parking spaces in <span id="parkingCountdown">5</span>…
+                                        </p>
+                                        <div id="welcomeChoices" class="d-none d-flex gap-2">
+                                            <a asp-controller="Parking" asp-action="Index" class="btn btn-success text-white">Enter</a>
+                                            <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                                                <button type="submit" class="btn btn-danger text-white">Exit</button>
+                                            </form>
+                                        </div>
+                                    }
                                 </div>
                             }
                             else
@@ -203,9 +215,8 @@
                                         <li><strong>Basic</strong> – 40 points</li>
                                         <li><strong>Standard</strong> – 60 points</li>
                                         <li><strong>Premium</strong> – 80 points</li>
-                                        <li><strong>No limit</strong> – unlimited plan</li>
                                     </ul>
-                                    <p>One point is used for each VIP vehicle parking visit. If no points are available, the VIP hourly rate applies.</p>
+                                    <p>One point covers the VIP parking fee once a billable stay begins. The first 15 minutes are free and do not use a point. Added time is charged separately.</p>
                                     <p>For plan prices and terms, contact the parking administrator at <a class="link-light fw-semibold" href="tel:+359878770011">0878 770011</a>.</p>
                                 </div>
                             </div>
@@ -233,3 +244,31 @@
         </div>
     </div>
 </section>
+
+@section Scripts {
+    @if (showParkingCountdown)
+    {
+        <script>
+            (() => {
+                const countdown = document.getElementById("parkingCountdown");
+                const status = document.getElementById("parkingCountdownStatus");
+                const choices = document.getElementById("welcomeChoices");
+                if (!countdown || !status || !choices) return;
+
+                let seconds = 5;
+                const timer = window.setInterval(() => {
+                    seconds -= 1;
+                    if (seconds === 0) {
+                        window.clearInterval(timer);
+                        countdown.textContent = "0";
+                        status.setAttribute("hidden", "hidden");
+                        choices.classList.remove("d-none");
+                        return;
+                    }
+
+                    countdown.textContent = seconds.toString();
+                }, 1000);
+            })();
+        </script>
+    }
+}

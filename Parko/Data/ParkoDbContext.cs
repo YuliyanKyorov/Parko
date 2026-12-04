@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Parko.Models;
 
@@ -19,6 +20,21 @@ namespace Parko.Data
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+
+            var utcDateTimeConverter = new ValueConverter<DateTime, DateTime>(
+                value => value.Kind == DateTimeKind.Local
+                    ? value.ToUniversalTime()
+                    : DateTime.SpecifyKind(value, DateTimeKind.Utc),
+                value => DateTime.SpecifyKind(value, DateTimeKind.Utc));
+
+            foreach (var entityType in new[] { typeof(Car), typeof(CashRegisterShift), typeof(CashRegisterPayment) })
+            {
+                foreach (var property in modelBuilder.Entity(entityType).Metadata.GetProperties()
+                    .Where(property => (Nullable.GetUnderlyingType(property.ClrType) ?? property.ClrType) == typeof(DateTime)))
+                {
+                    property.SetValueConverter(utcDateTimeConverter);
+                }
+            }
             
             
             for (var spaceId = 1; spaceId <= 100; spaceId++)
@@ -33,6 +49,9 @@ namespace Parko.Data
             modelBuilder.Entity<CashRegisterShift>().Property(shift => shift.Total).HasColumnType("decimal(12,2)");
             modelBuilder.Entity<CashRegisterPayment>().Property(payment => payment.Amount).HasColumnType("decimal(8,2)");
             modelBuilder.Entity<Car>().Property(car => car.PaymentQuote).HasColumnType("decimal(8,2)");
+            modelBuilder.Entity<VipPoint>().Property(point => point.Plan)
+                .HasDefaultValue(VipSubscriptionPlan.Vip40)
+                .HasSentinel(VipSubscriptionPlan.Vip40);
             modelBuilder.Entity<CashRegisterPayment>().Property(payment => payment.Vehicle).HasMaxLength(12);
             modelBuilder.Entity<CashRegisterPayment>().Property(payment => payment.Model).HasMaxLength(100);
             modelBuilder.Entity<CashRegisterPayment>().Property(payment => payment.UserName).HasMaxLength(256);

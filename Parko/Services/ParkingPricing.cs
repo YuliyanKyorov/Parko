@@ -7,6 +7,7 @@ public static class ParkingPricing
     public const decimal StandardSecondPeriodRate = 1.00m;
     public const decimal StandardDailyRate = 12.00m;
     public const decimal VipHourlyRate = 1.20m;
+    public const decimal OvertimePerMinuteRate = 0.02m;
     public const int StandardFirstPeriodHours = 6;
     public const int StandardSecondPeriodHours = 6;
     public const int StandardDailyThresholdHours = 12;
@@ -39,6 +40,12 @@ public static class ParkingPricing
         total += CeilToDays(overflowMinutes) * StandardDailyRate;
 
         return total;
+    }
+
+    public static decimal CalculateOvertime(double minutes)
+    {
+        var billableMinutes = Math.Ceiling(Math.Max(0d, minutes));
+        return (decimal)billableMinutes * OvertimePerMinuteRate;
     }
 
     private static decimal CeilToHours(decimal totalMinutes)

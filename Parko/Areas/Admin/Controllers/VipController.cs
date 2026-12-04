@@ -75,7 +75,7 @@ public class VipController : Controller
         client.VipCarRecords.Add(new VipCarRecord
         {
             Vehicle = plate,
-            Model = input.Model.Trim(),
+            Model = ParkingService.NormalizeVehicleModel(input.Model),
             Color = input.Color.Trim(),
             Year = input.Year
         });
@@ -227,7 +227,7 @@ public class VipController : Controller
         {
             ClientId = input.ClientId,
             Vehicle = ParkingService.NormalizePlate(input.Vehicle),
-            Model = input.Model.Trim(),
+            Model = ParkingService.NormalizeVehicleModel(input.Model),
             Color = input.Color.Trim(),
             Year = input.Year
         });
@@ -289,7 +289,7 @@ public class VipController : Controller
         }
 
         vipCar.Vehicle = ParkingService.NormalizePlate(input.Vehicle);
-        vipCar.Model = input.Model.Trim();
+        vipCar.Model = ParkingService.NormalizeVehicleModel(input.Model);
         vipCar.Color = input.Color.Trim();
         vipCar.Year = input.Year;
 

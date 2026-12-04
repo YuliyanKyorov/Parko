@@ -14,7 +14,7 @@ public class VipCarRecordEditViewModel
         ErrorMessage = "Enter a valid license plate.")]
     public string Vehicle { get; set; } = "";
 
-    [Required, StringLength(50)]
+    [Required, StringLength(35)]
     public string Model { get; set; } = "";
 
     [Required, StringLength(30)]

@@ -10,6 +10,7 @@ namespace Parko.Services;
 public partial class ParkingService(ParkoDbContext db)
 {
     public const int MaximumCompletedHistoryRecords = 12;
+    public const int MaximumActiveCarsPerUser = 12;
 
     private readonly ParkoDbContext _db = db;
 
@@ -35,6 +36,9 @@ public partial class ParkingService(ParkoDbContext db)
 
     public static bool IsValidPlate(string? plate)
         => !string.IsNullOrEmpty(plate) && PlateRegex().IsMatch(plate);
+
+    public static string NormalizeVehicleModel(string? model)
+        => (model ?? string.Empty).Trim().ToUpperInvariant();
 
     
     public static decimal Price(double minutes, bool isVip = false)
@@ -73,19 +77,20 @@ public partial class ParkingService(ParkoDbContext db)
         }
 
         var plate = NormalizePlate(model.Vehicle);
-        if (!IsValidPlate(plate) || (model.Model?.Trim().Length ?? 0) > 50)
+        var enteredModel = NormalizeVehicleModel(model.Model);
+        if (!IsValidPlate(plate) || enteredModel.Length > 35)
         {
             return (false, "Enter valid vehicle details.");
         }
 
         var vip = await FindVipAsync(plate);
-        var vehicleModel = vip?.Model ?? model.Model?.Trim();
-        if (string.IsNullOrWhiteSpace(vehicleModel))
+        var vehicleModel = NormalizeVehicleModel(vip?.Model ?? enteredModel);
+        if (string.IsNullOrWhiteSpace(vehicleModel) || vehicleModel.Length > 35)
         {
             return (false, "Enter valid vehicle details.");
         }
 
-                    await using var transaction = await _db.Database.BeginTransactionAsync();
+        await using var transaction = await _db.Database.BeginTransactionAsync();
 
             if (await _db.Cars.AnyAsync(car => car.Vehicle == plate && car.ReleaseTime == null))
             {
@@ -119,7 +124,7 @@ public partial class ParkingService(ParkoDbContext db)
             {
                 Vehicle = plate,
                 Model = vehicleModel,
-                EntryTime = DateTime.Now,
+                EntryTime = DateTime.UtcNow,
                 ParkingSpaceId = spaceId,
                 IsVip = vip != null
             };
@@ -130,7 +135,7 @@ public partial class ParkingService(ParkoDbContext db)
                 await _db.SaveChangesAsync();
                 await transaction.CommitAsync();
                 return (true, $"Registered at space {spaceId}." +
-                    (vip != null ? " VIP: a point, if available, will be used when the vehicle exits." : ""));
+                    (vip != null ? " VIP: a point is used only when a parking fee applies." : ""));
             }
             catch (DbUpdateException)
             {
@@ -163,19 +168,30 @@ public partial class ParkingService(ParkoDbContext db)
         }
 
         var plate = NormalizePlate(model.Vehicle);
-        if (!IsValidPlate(plate) || (model.Model?.Trim().Length ?? 0) > 50)
+        var enteredModel = NormalizeVehicleModel(model.Model);
+        if (!IsValidPlate(plate) || enteredModel.Length > 35)
         {
             return (false, "Enter valid vehicle details.");
         }
 
-        var vip = await FindVipAsync(plate);
-        var vehicleModel = vip?.Model ?? model.Model?.Trim();
-        if (string.IsNullOrWhiteSpace(vehicleModel))
+        // VIP vehicles are registered and released by administrators. The VIP
+        // client profile is not linked to a customer login account.
+        if (await _db.VipCarRecords.AnyAsync(record => record.Vehicle == plate))
+        {
+            return (false, "This license plate belongs to a VIP client. Please ask an administrator to register it.");
+        }
+
+        if (string.IsNullOrWhiteSpace(enteredModel) || enteredModel.Length > 35)
         {
             return (false, "Enter valid vehicle details.");
         }
 
-        await using var transaction = await _db.Database.BeginTransactionAsync();
+        await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+
+        if (await _db.Cars.CountAsync(car => car.OwnerUserId == ownerId && car.ReleaseTime == null) >= MaximumActiveCarsPerUser)
+        {
+            return (false, $"An account can have up to {MaximumActiveCarsPerUser} vehicles parked at once.");
+        }
 
         if (!await _db.ParkingSpaces.AnyAsync(space => space.Id == model.SpaceId))
         {
@@ -195,11 +211,11 @@ public partial class ParkingService(ParkoDbContext db)
         var car = new Car
         {
             Vehicle = plate,
-            Model = vehicleModel,
-            EntryTime = DateTime.Now,
+            Model = enteredModel,
+            EntryTime = DateTime.UtcNow,
             ParkingSpaceId = model.SpaceId,
             OwnerUserId = ownerId,
-            IsVip = vip != null
+            IsVip = false
         };
 
         _db.Cars.Add(car);
@@ -208,8 +224,7 @@ public partial class ParkingService(ParkoDbContext db)
         {
             await _db.SaveChangesAsync();
             await transaction.CommitAsync();
-            return (true, $"Your vehicle has been parked in space {model.SpaceId}." +
-                (vip != null ? " VIP: a point, if available, will be used when the vehicle exits." : ""));
+            return (true, $"Your vehicle has been parked in space {model.SpaceId}.");
         }
         catch (DbUpdateException)
         {
@@ -232,20 +247,23 @@ public partial class ParkingService(ParkoDbContext db)
         }
     }
 
-    public Task<(bool ok, string msg)> CheckOutAsync(int id, int? simMinutes)
-        => CompleteCheckOutAsync(id, simMinutes, requireVipBarrierOpen: false);
-
-    public Task<(bool ok, string msg)> CloseVipBarrierAsync(int id)
-        => CompleteCheckOutAsync(id, null, requireVipBarrierOpen: true);
+    public Task<(bool ok, string msg)> CheckOutAsync(int id, int? simMinutes, int barrierMinutes = 15, int additionalMinutes = 0)
+        => CompleteCheckOutAsync(id, simMinutes, barrierMinutes, additionalMinutes);
 
     private async Task<(bool ok, string msg)> CompleteCheckOutAsync(
         int id,
         int? simMinutes,
-        bool requireVipBarrierOpen)
+        int barrierMinutes,
+        int additionalMinutes = 0)
     {
-        if (id <= 0 || simMinutes < 0)
+        if (id <= 0 || simMinutes < 0 || additionalMinutes < 0)
         {
             return (false, id <= 0 ? "Car not found." : "Minutes must be non-negative.");
+        }
+
+        if (barrierMinutes < 1 || barrierMinutes > 15)
+        {
+            return (false, "Barrier time must be between 1 and 15 minutes.");
         }
 
         await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
@@ -257,38 +275,43 @@ public partial class ParkingService(ParkoDbContext db)
             return (false, "Car not found.");
         }
 
-        if (requireVipBarrierOpen &&
-            (!car.IsVip || !car.VipExitRequestedAt.HasValue || !car.VipBarrierOpenedAt.HasValue))
+        if (car.PaymentCompletedAt.HasValue)
         {
-            return (false, "The VIP exit request must be approved and the barrier opened first.");
+            return (false, "This vehicle already has a completed payment. Close its payment barrier instead.");
         }
 
-        if (!requireVipBarrierOpen && car.IsVip && !string.IsNullOrWhiteSpace(car.OwnerUserId))
+        var checkoutBaseTime = simMinutes.HasValue ? car.EntryTime.AddMinutes(simMinutes.Value) : DateTime.UtcNow;
+        car.ReleaseTime = checkoutBaseTime.AddMinutes(additionalMinutes);
+        if (barrierMinutes > 0)
         {
-            return (false, "This VIP vehicle must leave through the approved barrier process.");
+            car.AdminBarrierOpenUntilUtc = DateTime.UtcNow.AddMinutes(barrierMinutes);
         }
 
-        if (!requireVipBarrierOpen && car.PaymentRequestedAt.HasValue)
-        {
-            return (false, "This vehicle has a payment request that must be approved or cancelled first.");
-        }
-
-        car.ReleaseTime = simMinutes.HasValue ? car.EntryTime.AddMinutes(simMinutes.Value) : DateTime.Now;
-        var minutes = (car.ReleaseTime.Value - car.EntryTime).TotalMinutes;
-        if (car.IsVip && !car.UsedPoint)
+        var minutes = (checkoutBaseTime - car.EntryTime).TotalMinutes;
+        var parkingPrice = Price(minutes, car.IsVip);
+        if (car.IsVip && parkingPrice > 0m && !car.UsedPoint)
         {
             var vip = await FindVipAsync(car.Vehicle);
             car.UsedPoint = await TryUseVipPointAsync(vip?.Client?.VipPoint?.Id);
         }
 
-        var price = car.UsedPoint ? 0m : Price(minutes, car.IsVip);
+        var price = (car.UsedPoint ? 0m : parkingPrice) + ParkingPricing.CalculateOvertime(additionalMinutes);
+
+        // An administrator can finish an abandoned or stale customer payment
+        // request at the current amount. A completed payment is handled above.
+        car.PaymentRequestMethod = null;
+        car.PaymentRequestedAt = null;
+        car.PaymentApprovedAt = null;
+        car.PaymentQuote = null;
+        car.PaymentRejectedAt = null;
+        car.PaymentBarrierOpenedAt = null;
 
         car.Price = price;
         var cashRegisterShift = await _db.CashRegisterShifts
             .FirstOrDefaultAsync(shift => shift.ClosedAt == null);
         if (cashRegisterShift == null)
         {
-            cashRegisterShift = new CashRegisterShift { StartedAt = DateTime.Now };
+            cashRegisterShift = new CashRegisterShift { StartedAt = DateTime.UtcNow };
             _db.CashRegisterShifts.Add(cashRegisterShift);
         }
 
@@ -301,7 +324,7 @@ public partial class ParkingService(ParkoDbContext db)
             UserName = car.Owner?.UserName,
             Amount = price,
             PaymentMethod = "CASH",
-            PaidAt = DateTime.Now
+            PaidAt = DateTime.UtcNow
         });
 
         await _db.SaveChangesAsync();
@@ -312,44 +335,36 @@ public partial class ParkingService(ParkoDbContext db)
             await TrimCompletedHistoryAsync(car.OwnerUserId);
         }
 
-        return (true, $"Space {car.ParkingSpaceId} is free. Stay: {Math.Round(minutes)} min. Price: {car.Price:F2} €" +
-               (car.UsedPoint ? " (paid with 1 VIP point)" : ""));
+        return (true, (barrierMinutes > 0 ? $"Waiting... Barrier timer started for {barrierMinutes} min. " : "") +
+               $"Space {car.ParkingSpaceId} is free. Stay: {Math.Round(minutes + additionalMinutes)} min. Price: {car.Price:F2} €" +
+               (car.UsedPoint ? " (parking fee paid with 1 VIP point)" : ""));
     }
 
-    public async Task<(bool ok, string msg)> RequestVipExitAsync(int id, string ownerId)
+    public async Task<(bool ok, string msg)> OpenManualBarrierAsync(int id, int minutes)
     {
-        if (id <= 0 || string.IsNullOrWhiteSpace(ownerId))
+        if (id <= 0 || minutes is < 1 or > 15)
         {
-            return (false, "The vehicle could not be found.");
+            return (false, "Choose a barrier time between 1 and 15 minutes.");
         }
 
-        var updatedCount = await _db.Cars
-            .Where(car => car.Id == id && car.OwnerUserId == ownerId && car.IsVip &&
-                car.ReleaseTime == null && car.VipExitRequestedAt == null)
-            .ExecuteUpdateAsync(updates => updates
-                .SetProperty(car => car.VipExitRequestedAt, DateTime.Now));
-
-        return updatedCount == 1
-            ? (true, "Exit request sent. Please wait for an administrator to open the barrier.")
-            : (false, "This VIP vehicle cannot request an exit right now.");
-    }
-
-    public async Task<(bool ok, string msg)> OpenVipBarrierAsync(int id)
-    {
-        if (id <= 0)
+        var car = await _db.Cars.FirstOrDefaultAsync(existingCar =>
+            existingCar.Id == id && existingCar.ReleaseTime != null);
+        if (car == null)
         {
-            return (false, "Vehicle not found.");
+            return (false, "Completed parking record not found.");
         }
 
-        var updatedCount = await _db.Cars
-            .Where(car => car.Id == id && car.IsVip && car.ReleaseTime == null &&
-                car.VipExitRequestedAt != null && car.VipBarrierOpenedAt == null)
-            .ExecuteUpdateAsync(updates => updates
-                .SetProperty(car => car.VipBarrierOpenedAt, DateTime.Now));
+        if (car.AdminManualBarrierOpenedAtUtc.HasValue)
+        {
+            return (false, "The manual barrier has already been opened for this record.");
+        }
 
-        return updatedCount == 1
-            ? (true, "VIP barrier opened. Close it after the vehicle exits.")
-            : (false, "There is no pending VIP exit request for this vehicle.");
+        var now = DateTime.UtcNow;
+        car.AdminManualBarrierOpenedAtUtc = now;
+        car.AdminBarrierOpenUntilUtc = now.AddMinutes(minutes);
+        await _db.SaveChangesAsync();
+
+        return (true, $"Manual barrier opened for {minutes} minute(s).");
     }
 
     public async Task<(bool ok, string msg)> RequestPaymentAsync(int id, string ownerId, string method)
@@ -365,7 +380,7 @@ public partial class ParkingService(ParkoDbContext db)
                 car.ReleaseTime == null && car.PaymentRequestedAt == null)
             .ExecuteUpdateAsync(updates => updates
                 .SetProperty(car => car.PaymentRequestMethod, normalizedMethod)
-                .SetProperty(car => car.PaymentRequestedAt, DateTime.Now)
+                .SetProperty(car => car.PaymentRequestedAt, DateTime.UtcNow)
                 .SetProperty(car => car.PaymentApprovedAt, (DateTime?)null)
                 .SetProperty(car => car.PaymentQuote, (decimal?)null)
                 .SetProperty(car => car.PaymentRejectedAt, (DateTime?)null)
@@ -388,20 +403,45 @@ public partial class ParkingService(ParkoDbContext db)
         var car = await _db.Cars.FirstOrDefaultAsync(existingCar => existingCar.Id == id);
         if (car == null || car.ReleaseTime != null || car.IsVip ||
             string.IsNullOrWhiteSpace(car.OwnerUserId) || !car.PaymentRequestedAt.HasValue ||
-            car.PaymentApprovedAt.HasValue || car.PaymentRejectedAt.HasValue ||
+            car.PaymentCompletedAt.HasValue || car.PaymentRejectedAt.HasValue ||
             !IsSupportedPaymentMethod(car.PaymentRequestMethod))
         {
             return (false, "There is no pending payment request for this vehicle.");
         }
 
-        var approvedAt = DateTime.Now;
-        var amount = Price((approvedAt - car.EntryTime).TotalMinutes);
-        car.PaymentApprovedAt = approvedAt;
+        var verifiedAt = DateTime.UtcNow;
+        var amount = Price((verifiedAt - car.EntryTime).TotalMinutes);
+        car.PaymentApprovedAt = verifiedAt;
         car.PaymentQuote = amount;
+        car.PaymentCompletedAt = verifiedAt;
+        car.Price = amount;
+
+        var shift = await _db.CashRegisterShifts
+            .FirstOrDefaultAsync(existingShift => existingShift.ClosedAt == null);
+        if (shift == null)
+        {
+            shift = new CashRegisterShift { StartedAt = verifiedAt };
+            _db.CashRegisterShifts.Add(shift);
+        }
+
+        shift.Total += amount;
+        _db.CashRegisterPayments.Add(new CashRegisterPayment
+        {
+            CashRegisterShift = shift,
+            Vehicle = car.Vehicle,
+            Model = car.Model,
+            UserName = car.OwnerUserId == null ? null : await _db.Users
+                .Where(user => user.Id == car.OwnerUserId)
+                .Select(user => user.UserName)
+                .FirstOrDefaultAsync(),
+            Amount = amount,
+            PaymentMethod = car.PaymentRequestMethod!,
+            PaidAt = verifiedAt
+        });
         await _db.SaveChangesAsync();
         await transaction.CommitAsync();
 
-        return (true, $"Payment approved. Deposit amount: {amount:F2} €.");
+        return (true, $"Administrator recorded the payment as received: {amount:F2} €.");
     }
 
     public async Task<(bool ok, string msg)> RejectPaymentRequestAsync(int id)
@@ -416,7 +456,7 @@ public partial class ParkingService(ParkoDbContext db)
                 car.PaymentRequestedAt != null && car.PaymentApprovedAt == null &&
                 car.PaymentRejectedAt == null && car.PaymentCompletedAt == null)
             .ExecuteUpdateAsync(updates => updates
-                .SetProperty(car => car.PaymentRejectedAt, DateTime.Now));
+                .SetProperty(car => car.PaymentRejectedAt, DateTime.UtcNow));
 
         return updatedCount == 1
             ? (true, "Payment request declined. The customer will be notified.")
@@ -446,53 +486,6 @@ public partial class ParkingService(ParkoDbContext db)
         return updatedCount == 1
             ? (true, "Payment request cancelled. Parking time continues.")
             : (false, "Payment request could not be cancelled.");
-    }
-
-    public async Task<(bool ok, string msg)> ConfirmPaymentAsync(int id, string ownerId)
-    {
-        if (id <= 0 || string.IsNullOrWhiteSpace(ownerId))
-        {
-            return (false, "Vehicle not found.");
-        }
-
-        await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-        var car = await _db.Cars
-            .Include(existingCar => existingCar.Owner)
-            .FirstOrDefaultAsync(existingCar => existingCar.Id == id && existingCar.OwnerUserId == ownerId);
-        if (car == null || car.ReleaseTime != null || car.IsVip ||
-            !car.PaymentRequestedAt.HasValue || !car.PaymentApprovedAt.HasValue ||
-            !car.PaymentQuote.HasValue || car.PaymentRejectedAt.HasValue ||
-            car.PaymentCompletedAt.HasValue || !IsSupportedPaymentMethod(car.PaymentRequestMethod))
-        {
-            return (false, "There is no approved payment to confirm.");
-        }
-
-        car.PaymentCompletedAt = DateTime.Now;
-        car.Price = car.PaymentQuote.Value;
-        var cashRegisterShift = await _db.CashRegisterShifts
-            .FirstOrDefaultAsync(shift => shift.ClosedAt == null);
-        if (cashRegisterShift == null)
-        {
-            cashRegisterShift = new CashRegisterShift { StartedAt = DateTime.Now };
-            _db.CashRegisterShifts.Add(cashRegisterShift);
-        }
-
-        cashRegisterShift.Total += car.Price.Value;
-        _db.CashRegisterPayments.Add(new CashRegisterPayment
-        {
-            CashRegisterShift = cashRegisterShift,
-            Vehicle = car.Vehicle,
-            Model = car.Model,
-            UserName = car.Owner?.UserName,
-            Amount = car.Price.Value,
-            PaymentMethod = car.PaymentRequestMethod!,
-            PaidAt = DateTime.Now
-        });
-
-        await _db.SaveChangesAsync();
-        await transaction.CommitAsync();
-
-        return (true, "The transaction completed.");
     }
 
     public async Task<(bool ok, string msg)> AcknowledgePaymentRejectionAsync(int id, string ownerId)
@@ -530,29 +523,59 @@ public partial class ParkingService(ParkoDbContext db)
                 car.ReleaseTime == null && car.PaymentCompletedAt != null &&
                 car.PaymentBarrierOpenedAt == null)
             .ExecuteUpdateAsync(updates => updates
-                .SetProperty(car => car.PaymentBarrierOpenedAt, DateTime.Now));
+                .SetProperty(car => car.PaymentBarrierOpenedAt, DateTime.UtcNow));
 
         return updatedCount == 1
             ? (true, "Barrier opened. Please exit the parking area.")
             : (false, "The transaction must be completed before opening the barrier.");
     }
 
-    public async Task<(bool ok, string msg)> ClosePaymentBarrierAsync(int id)
+    public async Task<(bool ok, string msg)> ClosePaymentBarrierAsync(int id, int? simMinutes = null)
     {
-        if (id <= 0)
+        if (id <= 0 || simMinutes < 0)
         {
-            return (false, "Vehicle not found.");
+            return (false, id <= 0 ? "Vehicle not found." : "Minutes must be non-negative.");
         }
 
         await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var car = await _db.Cars.FirstOrDefaultAsync(existingCar => existingCar.Id == id);
-        if (car == null || car.IsVip || car.ReleaseTime != null ||
-            !car.PaymentCompletedAt.HasValue || !car.PaymentBarrierOpenedAt.HasValue)
+        if (car == null || car.IsVip || car.ReleaseTime != null || !car.PaymentCompletedAt.HasValue)
         {
-            return (false, "The customer must complete the transaction and open the barrier first.");
+            return (false, "An administrator must verify payment before checkout.");
         }
 
-        car.ReleaseTime = DateTime.Now;
+        var checkoutTime = DateTime.UtcNow;
+        var overtimeMinutes = simMinutes ?? Math.Max(0d, (checkoutTime - car.PaymentCompletedAt!.Value).TotalMinutes);
+        var releasedAt = simMinutes.HasValue
+            ? car.PaymentCompletedAt.Value.AddMinutes(simMinutes.Value)
+            : checkoutTime;
+        var overtimeCharge = ParkingPricing.CalculateOvertime(overtimeMinutes);
+        if (overtimeCharge > 0m)
+        {
+            car.Price = (car.Price ?? car.PaymentQuote ?? 0m) + overtimeCharge;
+            var shift = await _db.CashRegisterShifts.FirstOrDefaultAsync(existingShift => existingShift.ClosedAt == null);
+            if (shift == null)
+            {
+                shift = new CashRegisterShift { StartedAt = releasedAt };
+                _db.CashRegisterShifts.Add(shift);
+            }
+            shift.Total += overtimeCharge;
+            _db.CashRegisterPayments.Add(new CashRegisterPayment
+            {
+                CashRegisterShift = shift,
+                Vehicle = car.Vehicle,
+                Model = car.Model,
+                UserName = car.OwnerUserId == null ? null : await _db.Users
+                    .Where(user => user.Id == car.OwnerUserId)
+                    .Select(user => user.UserName)
+                    .FirstOrDefaultAsync(),
+                Amount = overtimeCharge,
+                PaymentMethod = "OVERTIME",
+                PaidAt = releasedAt
+            });
+        }
+
+        car.ReleaseTime = releasedAt;
         await _db.SaveChangesAsync();
         await transaction.CommitAsync();
 
@@ -561,7 +584,9 @@ public partial class ParkingService(ParkoDbContext db)
             await TrimCompletedHistoryAsync(car.OwnerUserId);
         }
 
-        return (true, $"Barrier closed. Space {car.ParkingSpaceId} is free.");
+        return (true, overtimeCharge > 0m
+            ? $"Barrier closed. {overtimeMinutes:0} overtime minutes added {overtimeCharge:F2} €; total is {car.Price:F2} €. Space {car.ParkingSpaceId} is free."
+            : $"Barrier closed. Space {car.ParkingSpaceId} is free.");
     }
 
     private static bool IsSupportedPaymentMethod(string? method)
@@ -576,7 +601,7 @@ public partial class ParkingService(ParkoDbContext db)
             return shift;
         }
 
-        shift = new CashRegisterShift { StartedAt = DateTime.Now };
+        shift = new CashRegisterShift { StartedAt = DateTime.UtcNow };
         _db.CashRegisterShifts.Add(shift);
         await _db.SaveChangesAsync();
         return shift;
@@ -587,7 +612,7 @@ public partial class ParkingService(ParkoDbContext db)
         await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var currentShift = await _db.CashRegisterShifts
             .FirstOrDefaultAsync(shift => shift.ClosedAt == null);
-        var now = DateTime.Now;
+        var now = DateTime.UtcNow;
 
         if (currentShift != null)
         {

@@ -13,13 +13,11 @@ public class ParkingController : Controller
 {
     private readonly ParkoDbContext _db;
     private readonly ParkingService _parking;
-    private readonly IWebHostEnvironment _environment;
 
-    public ParkingController(ParkoDbContext db, ParkingService parking, IWebHostEnvironment environment)
+    public ParkingController(ParkoDbContext db, ParkingService parking)
     {
         _db = db;
         _parking = parking;
-        _environment = environment;
     }
 
     public async Task<IActionResult> Index()
@@ -225,7 +223,7 @@ public class ParkingController : Controller
 
         return model == null
             ? Json(new { vip = false })
-            : Json(new { vip = true, model });
+            : Json(new { vip = true, model = ParkingService.NormalizeVehicleModel(model) });
     }
 
     [HttpGet]
@@ -249,8 +247,6 @@ public class ParkingController : Controller
             {
                 car.Id,
                 car.IsVip,
-                VipExitRequested = car.VipExitRequestedAt != null,
-                VipBarrierOpened = car.VipBarrierOpenedAt != null,
                 PaymentRequested = car.PaymentRequestedAt != null,
                 PaymentApproved = car.PaymentApprovedAt != null,
                 PaymentRejected = car.PaymentRejectedAt != null,
@@ -282,36 +278,33 @@ public class ParkingController : Controller
 
     [Authorize(Roles = IdentitySeeder.AdministratorRole)]
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> CheckOut(int id, [Range(0, int.MaxValue)] int? simMinutes)
+    public async Task<IActionResult> CheckOut(
+        int id,
+        [Range(1, 15)] int barrierMinutes = 15,
+        [Range(0, int.MaxValue)] int? additionalMinutes = null)
     {
         if (!ModelState.IsValid)
         {
-            TempData["Err"] = "Minutes must be a non-negative whole number.";
+            TempData["Err"] = "Choose a barrier time from 1 to 15 minutes. Added time must be zero or more.";
             return RedirectToAction(nameof(Index));
         }
 
-        // The simulated duration is a testing aid; it must not affect real prices in production.
-        var effectiveMinutes = _environment.IsDevelopment() ? simMinutes : null;
-        var (isSuccessful, message) = await _parking.CheckOutAsync(id, effectiveMinutes);
+        var (isSuccessful, message) = await _parking.CheckOutAsync(id, null, barrierMinutes, additionalMinutes ?? 0);
         TempData[isSuccessful ? "Ok" : "Err"] = message;
         return RedirectToAction(nameof(Index));
     }
 
+    [Authorize(Roles = IdentitySeeder.AdministratorRole)]
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> RequestVipExit(int id)
+    public async Task<IActionResult> OpenManualBarrier(int id, [Range(1, 15)] int minutes)
     {
-        if (User.IsInRole(IdentitySeeder.AdministratorRole))
+        if (!ModelState.IsValid)
         {
-            return Forbid();
+            TempData["Err"] = "Choose a barrier time from 1 to 15 minutes.";
+            return RedirectToAction(nameof(Index));
         }
 
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (userId == null)
-        {
-            return Challenge();
-        }
-
-        var (isSuccessful, message) = await _parking.RequestVipExitAsync(id, userId);
+        var (isSuccessful, message) = await _parking.OpenManualBarrierAsync(id, minutes);
         TempData[isSuccessful ? "Ok" : "Err"] = message;
         return RedirectToAction(nameof(Index));
     }
@@ -373,25 +366,6 @@ public class ParkingController : Controller
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> ConfirmPayment(int id)
-    {
-        if (User.IsInRole(IdentitySeeder.AdministratorRole))
-        {
-            return Forbid();
-        }
-
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (userId == null)
-        {
-            return Challenge();
-        }
-
-        var (isSuccessful, message) = await _parking.ConfirmPaymentAsync(id, userId);
-        TempData[isSuccessful ? "Ok" : "Err"] = message;
-        return RedirectToAction(nameof(Index));
-    }
-
-    [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> AcknowledgePaymentRejection(int id)
     {
         if (User.IsInRole(IdentitySeeder.AdministratorRole))
@@ -431,27 +405,14 @@ public class ParkingController : Controller
 
     [Authorize(Roles = IdentitySeeder.AdministratorRole)]
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> ClosePaymentBarrier(int id)
+    public async Task<IActionResult> ClosePaymentBarrier(int id, [Range(0, int.MaxValue)] int? additionalMinutes)
     {
-        var (isSuccessful, message) = await _parking.ClosePaymentBarrierAsync(id);
-        TempData[isSuccessful ? "Ok" : "Err"] = message;
-        return RedirectToAction(nameof(Index));
-    }
-
-    [Authorize(Roles = IdentitySeeder.AdministratorRole)]
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> OpenVipBarrier(int id)
-    {
-        var (isSuccessful, message) = await _parking.OpenVipBarrierAsync(id);
-        TempData[isSuccessful ? "Ok" : "Err"] = message;
-        return RedirectToAction(nameof(Index));
-    }
-
-    [Authorize(Roles = IdentitySeeder.AdministratorRole)]
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> CloseVipBarrier(int id)
-    {
-        var (isSuccessful, message) = await _parking.CloseVipBarrierAsync(id);
+        if (!ModelState.IsValid)
+        {
+            TempData["Err"] = "Minutes must be non-negative.";
+            return RedirectToAction(nameof(Index));
+        }
+        var (isSuccessful, message) = await _parking.ClosePaymentBarrierAsync(id, additionalMinutes);
         TempData[isSuccessful ? "Ok" : "Err"] = message;
         return RedirectToAction(nameof(Index));
     }

@@ -43,12 +43,12 @@
                     </div>
                     <div class="col-12 col-md-6">
                         <label asp-for="Vehicle" class="form-label">Vehicle Number</label>
-                        <input asp-for="Vehicle" class="form-control">
+                        <input asp-for="Vehicle" class="form-control" maxlength="12" data-uppercase>
                         <span asp-validation-for="Vehicle" class="text-danger small"></span>
                     </div>
                     <div class="col-12 col-md-6">
                         <label asp-for="Model" class="form-label">Model</label>
-                        <input asp-for="Model" class="form-control">
+                        <input asp-for="Model" class="form-control" maxlength="35" data-uppercase>
                         <span asp-validation-for="Model" class="text-danger small"></span>
                     </div>
                     <div class="col-12 col-md-6">

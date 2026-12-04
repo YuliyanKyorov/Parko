@@ -15,7 +15,7 @@ public class ParkCarViewModel
     public string Vehicle { get; set; } = "";
 
     [Required(ErrorMessage = "Enter the vehicle model.")]
-    [StringLength(50)]
+    [StringLength(35)]
     [Display(Name = "Model")]
     public string Model { get; set; } = "";
 }

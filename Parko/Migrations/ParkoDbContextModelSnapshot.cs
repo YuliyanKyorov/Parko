@@ -228,6 +228,12 @@ namespace Parko.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("AdminBarrierOpenUntilUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("AdminManualBarrierOpenedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("EntryTime")
                         .HasColumnType("datetime2");
 

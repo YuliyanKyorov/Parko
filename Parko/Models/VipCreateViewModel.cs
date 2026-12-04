@@ -21,7 +21,7 @@ namespace Parko.Models
         [Required(ErrorMessage = "Enter a license plate."), StringLength(12, MinimumLength = 4)]
         [RegularExpression(@"^[A-ZА-Яa-zа-я0-9 \-]{4,12}$", ErrorMessage = "Enter a valid license plate (4–12 letters or digits).")]
         public string Vehicle { get; set; } = "";
-        [Required(ErrorMessage = "Enter a vehicle model."), StringLength(50)]
+        [Required(ErrorMessage = "Enter a vehicle model."), StringLength(35)]
         public string Model { get; set; } = "";
         [Required(ErrorMessage = "Enter the vehicle color."), StringLength(30)]
         public string Color { get; set; } = "";

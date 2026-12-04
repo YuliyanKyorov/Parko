@@ -28,6 +28,8 @@ namespace Parko.Models
         public DateTime? PaymentRejectedAt { get; set; }
         public DateTime? PaymentCompletedAt { get; set; }
         public DateTime? PaymentBarrierOpenedAt { get; set; }
+        public DateTime? AdminBarrierOpenUntilUtc { get; set; }
+        public DateTime? AdminManualBarrierOpenedAtUtc { get; set; }
 
     }
 }
