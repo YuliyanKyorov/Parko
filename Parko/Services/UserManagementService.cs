@@ -7,6 +7,8 @@ namespace Parko.Services;
 
 public class UserManagementService : IUserManagementService
 {
+    public const int PageSize = 10;
+
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ParkoDbContext _db;
 
@@ -16,21 +18,33 @@ public class UserManagementService : IUserManagementService
         _userManager = userManager;
     }
 
-    public async Task<IReadOnlyList<RegisteredUserViewModel>> GetRegisteredUsersAsync()
+    public async Task<PagedList<RegisteredUserViewModel>> GetRegisteredUsersAsync(string? search = null, int pageNumber = 1)
     {
         var administrators = await _userManager.GetUsersInRoleAsync(IdentitySeeder.AdministratorRole);
         var administratorIds = administrators.Select(user => user.Id).ToArray();
 
-        return await _userManager.Users
-            .Where(user => !administratorIds.Contains(user.Id))
+        var users = _userManager.Users
+            .Where(user => !administratorIds.Contains(user.Id));
+
+        var term = search?.Trim();
+        if (!string.IsNullOrEmpty(term))
+        {
+            users = users.Where(user =>
+                (user.UserName != null && user.UserName.Contains(term)) ||
+                (user.Email != null && user.Email.Contains(term)));
+        }
+
+        var rows = users
             .OrderBy(user => user.UserName)
+            .ThenBy(user => user.Id)
             .Select(user => new RegisteredUserViewModel
             {
                 Id = user.Id,
                 UserName = user.UserName ?? "",
                 Email = user.Email
-            })
-            .ToListAsync();
+            });
+
+        return await PagedList<RegisteredUserViewModel>.CreateAsync(rows, pageNumber, PageSize);
     }
 
     public async Task<UserDeletionResult> DeleteUserAsync(string userId)

@@ -1,4 +1,4 @@
-@model List<Client>
+@model PagedList<Client>
 <div class="card border-0 shadow-sm">
     <div class="card-body">
         <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
@@ -16,6 +16,14 @@
         @if (TempData["LowPointsAlert"] is string lowPointsMessage)
         {
             <div class="alert alert-warning" role="alert">@lowPointsMessage</div>
+        }
+        @{
+            ViewData["SearchPlaceholder"] = "Name, phone, email or license plate";
+        }
+        <partial name="_SearchForm" />
+        @if (Model.Count == 0)
+        {
+            <p class="text-secondary">No VIP clients found.</p>
         }
         <div class="table-responsive">
             <table class="table table-striped table-hover align-middle">
@@ -96,5 +104,6 @@
                 </tbody>
             </table>
         </div>
+        <partial name="_Pager" model="Model" />
     </div>
 </div>

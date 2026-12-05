@@ -1,0 +1,22 @@
+@model IPagedList
+@{
+    var search = Context.Request.Query["search"].ToString();
+    var searchRoute = string.IsNullOrWhiteSpace(search) ? null : search;
+}
+
+@if (Model.TotalPages > 1)
+{
+    <nav class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3" aria-label="Pages">
+        <span class="small text-secondary">Page @Model.PageNumber of @Model.TotalPages (@Model.TotalCount results)</span>
+        <ul class="pagination mb-0">
+            <li class="page-item @(Model.PageNumber == 1 ? "disabled" : "")">
+                <a class="page-link" asp-action="Index" asp-route-search="@searchRoute"
+                   asp-route-pageNumber="@(Model.PageNumber - 1)">Previous</a>
+            </li>
+            <li class="page-item @(Model.PageNumber == Model.TotalPages ? "disabled" : "")">
+                <a class="page-link" asp-action="Index" asp-route-search="@searchRoute"
+                   asp-route-pageNumber="@(Model.PageNumber + 1)">Next</a>
+            </li>
+        </ul>
+    </nav>
+}

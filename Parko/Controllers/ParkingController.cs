@@ -11,6 +11,8 @@ namespace Parko.Controllers;
 [Authorize]
 public class ParkingController : Controller
 {
+    private const int HistoryPageSize = 5;
+
     private readonly ParkoDbContext _db;
     private readonly ParkingService _parking;
 
@@ -20,7 +22,7 @@ public class ParkingController : Controller
         _parking = parking;
     }
 
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(string? search = null, int pageNumber = 1)
     {
         var isAdmin = User.IsInRole(IdentitySeeder.AdministratorRole);
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -49,9 +51,10 @@ public class ParkingController : Controller
             : new Dictionary<int, Car>();
 
         var myCars = new List<Car>();
+        var myActiveCars = new List<Car>();
         if (!isAdmin && !string.IsNullOrWhiteSpace(userId))
         {
-            var myActiveCars = await _db.Cars
+            myActiveCars = await _db.Cars
                 .Where(car => car.OwnerUserId == userId && car.ReleaseTime == null)
                 .OrderByDescending(car => car.EntryTime)
                 .ThenByDescending(car => car.Id)
@@ -67,6 +70,17 @@ public class ParkingController : Controller
                 .Concat(myCompletedCars)
                 .OrderByDescending(car => car.EntryTime)
                 .ThenByDescending(car => car.Id)
+                .ToList();
+        }
+
+        var hasHistory = myCars.Count > 0;
+        var term = search?.Trim();
+        if (!string.IsNullOrEmpty(term))
+        {
+            var plate = ParkingService.NormalizePlate(term);
+            myCars = myCars
+                .Where(car => (plate.Length > 0 && car.Vehicle.Contains(plate)) ||
+                    car.Model.Contains(term, StringComparison.OrdinalIgnoreCase))
                 .ToList();
         }
 
@@ -89,7 +103,9 @@ public class ParkingController : Controller
                     Model = activeCars.TryGetValue(spaceId, out activeCar) ? activeCar.Model : null
                 }).ToList()
             },
-            MyCars = myCars,
+            MyCars = PagedList<Car>.Create(myCars, pageNumber, HistoryPageSize),
+            ActiveCars = myActiveCars,
+            HasHistory = hasHistory,
             IsAdmin = isAdmin
         });
     }

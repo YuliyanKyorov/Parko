@@ -1,0 +1,14 @@
+@{
+    var search = Context.Request.Query["search"].ToString();
+    var placeholder = ViewData["SearchPlaceholder"] as string ?? "Search";
+}
+
+<form method="get" asp-action="Index" class="search-form d-flex flex-wrap gap-2 mb-3" role="search">
+    <input type="search" name="search" value="@search" maxlength="100" class="form-control w-auto flex-grow-1"
+           placeholder="@placeholder" aria-label="@placeholder">
+    <button type="submit" class="btn btn-primary">Search</button>
+    @if (!string.IsNullOrWhiteSpace(search))
+    {
+        <a asp-action="Index" class="btn btn-outline-secondary">Clear</a>
+    }
+</form>

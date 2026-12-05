@@ -200,9 +200,19 @@ else
                     <h2 class="h4 text-primary">My parking history</h2>
                     <p class="text-secondary">Your active vehicles and up to 12 of your latest completed parking visits. Older completed records are deleted automatically.</p>
                     <p class="small text-secondary">The amount shown is the calculated parking fee. Confirmed payments are added to the cash register.</p>
-                    @if (Model.MyCars.Count == 0)
+                    <div id="my-parking-history">
+                    @if (Model.HasHistory)
+                    {
+                        ViewData["SearchPlaceholder"] = "License plate or model";
+                        <partial name="_SearchForm" />
+                    }
+                    @if (!Model.HasHistory)
                     {
                         <p class="mb-0">You have no registered vehicles yet.</p>
+                    }
+                    else if (Model.MyCars.Count == 0)
+                    {
+                        <p class="mb-0">No vehicles match your search.</p>
                     }
                     else
                     {
@@ -222,14 +232,7 @@ else
                                 <tbody>
                                     @foreach (var car in Model.MyCars)
                                     {
-                                        <tr data-car-id="@car.Id"
-                                            data-active="@(!car.ReleaseTime.HasValue ? "true" : "false")"
-                                            data-is-vip="@(car.IsVip ? "true" : "false")"
-                                            data-payment-requested="@(car.PaymentRequestedAt.HasValue ? "true" : "false")"
-                                            data-payment-rejected="@(car.PaymentRejectedAt.HasValue ? "true" : "false")"
-                                            data-payment-confirmed="@(car.PaymentConfirmedAt.HasValue ? "true" : "false")"
-                                            data-payment-barrier-open="@(car.PaymentBarrierOpenedAt.HasValue ? "true" : "false")"
-                                            data-payment-method="@(car.PaymentRequestMethod ?? "")">
+                                        <tr>
                                             <td>@car.Vehicle</td>
                                             <td>@car.Model</td>
                                             <td>@car.ParkingSpaceId</td>
@@ -341,7 +344,9 @@ else
                                 </tbody>
                             </table>
                         </div>
+                        <partial name="_Pager" model="Model.MyCars" />
                     }
+                    </div>
                 </div>
             </div>
         </div>
@@ -361,17 +366,17 @@ else
                 return field.value !== field.defaultValue;
             });
         }
-        function renderedParkingState() {
-            return [...document.querySelectorAll('#my-parking-history tbody tr[data-active="true"]')]
-                .map(row => [row.dataset.carId, row.dataset.isVip, row.dataset.paymentRequested,
-                    row.dataset.paymentRejected, row.dataset.paymentConfirmed, row.dataset.paymentBarrierOpen,
-                    row.dataset.paymentMethod].join(':'))
-                .sort()
-                .join('|');
-        }
-        let lastRenderedParkingState = renderedParkingState();
+        // Built on the server from all active vehicles, so paging and search do not affect it.
+        const lastRenderedParkingState = @(Json.Serialize(Model.ActiveCars.Select(car => string.Join(":",
+            car.Id,
+            car.IsVip ? "true" : "false",
+            car.PaymentRequestedAt.HasValue ? "true" : "false",
+            car.PaymentRejectedAt.HasValue ? "true" : "false",
+            car.PaymentConfirmedAt.HasValue ? "true" : "false",
+            car.PaymentBarrierOpenedAt.HasValue ? "true" : "false",
+            car.PaymentRequestMethod ?? "")))).sort().join('|');
         async function refreshMyParkingState() {
-            if (document.querySelector('#reserve-form :focus, .modal.show') || hasReserveFormEdits()) return;
+            if (document.querySelector('#reserve-form :focus, .search-form :focus, .modal.show') || hasReserveFormEdits()) return;
             try {
                 const response = await fetch(parkingStatusUrl, { cache: 'no-store' });
                 if (!response.ok) return;

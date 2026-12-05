@@ -16,7 +16,12 @@ public class ParkingDashboardViewModel
 
     public CheckInViewModel AdminCheckIn { get; set; } = new();
 
-    public List<Car> MyCars { get; set; } = [];
+    public PagedList<Car> MyCars { get; set; } = PagedList<Car>.Create([], 1, 1);
+
+    // All active vehicles of the customer, regardless of search and page.
+    public List<Car> ActiveCars { get; set; } = [];
+
+    public bool HasHistory { get; set; }
 
     public bool IsAdmin { get; set; }
 }

@@ -16,9 +16,9 @@ public class UsersController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(string? search = null, int pageNumber = 1)
     {
-        return View(await _userManagementService.GetRegisteredUsersAsync());
+        return View(await _userManagementService.GetRegisteredUsersAsync(search, pageNumber));
     }
 
     [HttpPost, ValidateAntiForgeryToken]

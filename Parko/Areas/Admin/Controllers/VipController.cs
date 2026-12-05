@@ -11,6 +11,8 @@ namespace Parko.Areas.Admin.Controllers;
 [Authorize(Roles = IdentitySeeder.AdministratorRole)]
 public class VipController : Controller
 {
+    private const int PageSize = 10;
+
     private readonly ParkoDbContext _db;
     private readonly ParkingService _parking;
 
@@ -23,19 +25,15 @@ public class VipController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(string? search = null, int pageNumber = 1)
     {
         await _parking.ResetPointsAsync();
-        var clients = await _db.Clients
-            .Include(client => client.VipPoint)
-            .Include(client => client.VipCarRecords)
-            .OrderBy(client => client.LastName)
-            .ThenBy(client => client.FirstName)
-            .ToListAsync();
 
-        var lowPointClients = clients
-            .Where(client => client.VipPoint?.LowPointsAlertPending == true)
-            .ToList();
+        // The alert covers every client, not only those on the current page.
+        var lowPointClients = await _db.Clients
+            .Include(client => client.VipPoint)
+            .Where(client => client.VipPoint != null && client.VipPoint.LowPointsAlertPending)
+            .ToListAsync();
         if (lowPointClients.Count > 0)
         {
             TempData["LowPointsAlert"] = $"Remaining 3 VIP points: {string.Join(", ", lowPointClients.Select(client => $"{client.FirstName} {client.LastName}"))}.";
@@ -46,7 +44,27 @@ public class VipController : Controller
             await _db.SaveChangesAsync();
         }
 
-        return View(clients);
+        IQueryable<Client> clients = _db.Clients
+            .Include(client => client.VipPoint)
+            .Include(client => client.VipCarRecords);
+
+        var term = search?.Trim();
+        if (!string.IsNullOrEmpty(term))
+        {
+            var plate = ParkingService.NormalizePlate(term);
+            clients = clients.Where(client =>
+                (client.FirstName + " " + client.LastName).Contains(term) ||
+                client.Phone.Contains(term) ||
+                client.Email.Contains(term) ||
+                (plate != "" && client.VipCarRecords.Any(car => car.Vehicle.Contains(plate))));
+        }
+
+        var ordered = clients
+            .OrderBy(client => client.LastName)
+            .ThenBy(client => client.FirstName)
+            .ThenBy(client => client.Id);
+
+        return View(await PagedList<Client>.CreateAsync(ordered, pageNumber, PageSize));
     }
 
     [HttpGet]

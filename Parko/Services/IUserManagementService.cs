@@ -4,7 +4,7 @@ namespace Parko.Services;
 
 public interface IUserManagementService
 {
-    Task<IReadOnlyList<RegisteredUserViewModel>> GetRegisteredUsersAsync();
+    Task<PagedList<RegisteredUserViewModel>> GetRegisteredUsersAsync(string? search = null, int pageNumber = 1);
 
     Task<UserDeletionResult> DeleteUserAsync(string userId);
 }

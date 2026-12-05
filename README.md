@@ -1,25 +1,34 @@
+<a id="bg"></a>
+
 # 🅿️ Parko
+
+**Български** | [English](#en)
 
 Уеб система за управление на паркинг със 100 места, изградена с ASP.NET Core MVC.
 
+## Концепция
+
+Parko обслужва два вида потребители. **Клиентът** си прави профил, паркира автомобил на свободно място, заявява плащане и излиза. **Администраторът** регистрира и освобождава автомобили, потвърждава плащанията, управлява бариерата, касата и VIP клиентите.
+
+> Плащанията и бариерата са симулирани. Няма връзка с платежен доставчик или физическо устройство.
+
 ## Възможности
 
-### Клиенти
-- Регистрация и вход в профил
+### Клиенти (роля `User`)
+- Регистрация, вход и закриване на профил
 - Карта на паркинга: свободни (зелени), заети (червени) и VIP (жълти) места
 - Паркиране на избрано свободно място (до 12 активни автомобила на профил)
 - Заявка за плащане (PAY, SMS или карта), която се потвърждава от администратор
 - Отваряне на бариерата след потвърдено плащане
-- История на последните 12 приключени паркирания
+- История с активните и последните 12 приключени паркирания, с търсене по номер или модел и странициране (по 5)
 
-### Администратори
+### Администратори (роля `Administrator`)
 - Регистриране и освобождаване на автомобили
 - Одобряване и отхвърляне на заявки за плащане
 - Управление на бариерата
 - Касови смени и отчети
-- Управление на потребители, VIP клиенти и техните автомобили
-
-> Плащанията и бариерата са симулирани. Няма връзка с платежен доставчик или физическо устройство.
+- Потребители: търсене по име или имейл, странициране (по 10), изтриване
+- VIP клиенти и автомобили: търсене по име, телефон, имейл или номер, странициране (по 10)
 
 ## Тарифи
 
@@ -33,16 +42,81 @@
 
 ## VIP абонаменти
 
-Плановете са с 40, 60 или 80 точки на месец. Една точка покрива таксата за едно платено паркиране. Допълнително добавените точки не се нулират в началото на месеца.
+Плановете са с 40, 60 или 80 точки на месец. Една точка покрива таксата за едно платено паркиране. Първо се изразходват месечните точки, после допълнително добавените. Месечните точки се подновяват при първото обръщение към VIP данните през новия месец. Добавените точки не се нулират.
 
 ## Технологии
 
 - C# / .NET 8
-- ASP.NET Core MVC и Razor
+- ASP.NET Core MVC и Razor (Areas, sections, partial views)
 - ASP.NET Core Identity
-- Entity Framework Core 8
-- SQL Server
-- Тестове: xUnit, Moq, MyTested.AspNetCore.Mvc, SQLite (in-memory)
+- Entity Framework Core 8 и SQL Server
+- Bootstrap и jQuery Validation
+- Тестове: xUnit, Moq, MyTested.AspNetCore.Mvc, SQLite (in-memory), coverlet
+
+## Архитектура и слоеве
+
+| Слой | Папки | Отговорност |
+|---|---|---|
+| Представяне | `Views/`, `Areas/Admin/Views/`, `wwwroot/` | Razor изгледи и клиентски скриптове |
+| Контролери | `Controllers/`, `Areas/Admin/Controllers/` | HTTP заявки, оторизация, валидация на входа |
+| Бизнес логика | `Services/` | Паркиране, плащания, цени, профили |
+| Данни | `Data/`, `Migrations/` | `ParkoDbContext`, ограничения, миграции |
+| Модели | `Models/` | Entity класове, view модели, `PagedList<T>` |
+
+Зависимостите се подават чрез Dependency Injection (регистрират се в `Program.cs`).
+
+`ParkingController` и `VipController` все още използват и директно `ParkoDbContext`. Изнасянето на тези заявки в услуги е възможно бъдещо подобрение.
+
+### Основни таблици
+
+`Car`, `ParkingSpace`, `Client`, `VipCarRecord`, `VipPoint`, `CashRegisterShift`, `CashRegisterPayment` и таблиците на ASP.NET Core Identity.
+
+## Услуги
+
+| Услуга | Какво прави |
+|---|---|
+| `ParkingService` | Регистриране и освобождаване на автомобили, заявки за плащане, бариера, каса, VIP точки, история |
+| `ParkingPricing` | Статичен клас за изчисляване на таксата и допълнителното време |
+| `IAccountService` / `AccountService` | Регистрация, вход, изход, закриване на профил |
+| `IUserManagementService` / `UserManagementService` | Списък с потребители (търсене и странициране) и изтриване |
+| `IdentitySeeder` | Създава ролите и администраторския профил |
+
+## Валидации
+
+**В браузъра:** jQuery Validation Unobtrusive по атрибутите на view моделите.
+
+**На сървъра:**
+- Data Annotations и `ModelState`
+- Регистрационният номер се нормализира (без интервали и тирета, главни букви, приличащите си кирилски букви стават латински) и трябва да е от 4 до 12 знака
+- Моделът на автомобила е до 35 знака
+- Един автомобил не може да е паркиран два пъти, а едно място не може да е заето от два автомобила
+- Времето за бариерата е от 1 до 15 минути
+
+**В базата:**
+- Уникални филтрирани индекси за активен номер и активно място
+- Уникален VIP номер и най-много една отворена касова смяна
+- Check ограничения за номер на място (1–100), VIP точки и планове, година на автомобила, дължини и неотрицателна цена
+
+**Пароли:** поне 8 знака при регистрация. Извън Development се изискват и цифра, малка буква, главна буква и специален знак. След 5 грешни опита профилът се заключва за 10 минути.
+
+## Сигурност и грешки
+
+- **SQL Injection:** заявките в приложението са с LINQ
+- **XSS:** Razor кодира изхода автоматично
+- **CSRF:** всички POST действия имат `[ValidateAntiForgeryToken]`
+- **Достъп:** `[Authorize]` и роли
+- **Грешки:** собствени страници за 404, 403 и 500 (страницата за необработена грешка се показва извън Development)
+
+## Начални данни (seed)
+
+| Данни | Къде |
+|---|---|
+| 100 паркоместа | `ParkoDbContext` (`HasData`) |
+| Първа касова смяна | `ParkoDbContext` (`HasData`) |
+| Роли `User` и `Administrator` | `IdentitySeeder` при стартиране |
+| Администраторски профил (`admin@parko.local`) | `IdentitySeeder` при стартиране |
+
+`IdentitySeeder` също дава роля `User` на профили без роля и прехвърля старата роля `Admin` към `Administrator`. Примерни клиенти и автомобили не се създават.
 
 ## Стартиране
 
@@ -77,11 +151,24 @@ AdminAccount__UserName=<потребител>
 AdminAccount__Password=<силна парола>
 ```
 
-## Тестове
+## Тестове и покритие
 
 ```bash
-dotnet test Parko.Tests
+dotnet test Parko.Tests --collect:"XPlat Code Coverage"
 ```
+
+Отчетът `coverage.cobertura.xml` се записва в `Parko.Tests/TestResults/`.
+
+| Тестов файл | Какво проверява |
+|---|---|
+| `ParkingServiceValidationTests` | Паркиране, плащания, освобождаване, VIP точки, каса, история |
+| `ParkingPricingTests` | Тарифи и безплатни минути |
+| `AccountServiceTests` | Регистрация, вход, изход, закриване на профил |
+| `UserManagementServiceTests` | Списък, търсене, странициране и изтриване на потребители |
+| `AccountControllerTests` | Изгледи за вход и регистрация, пренасочване след вход |
+| `PagedListTests` | Граници на страницирането |
+
+**Цел:** поне 65% покритие на бизнес логиката в `Services/`. Измереният процент още не е записан тук.
 
 ## Структура на проекта
 
@@ -104,30 +191,39 @@ Parko/
 
 [YuliyanKyorov](https://github.com/YuliyanKyorov)
 
+---
+
+<a id="en"></a>
+
 # 🅿️ Parko
 
-**English** | 
+[Български](#bg) | **English**
 
 A web-based management system for a 100-space parking lot, built with ASP.NET Core MVC.
 
+## Concept
+
+Parko serves two kinds of users. A **customer** creates an account, parks a vehicle in a free space, requests a payment and leaves. An **administrator** checks vehicles in and out, confirms payments, and manages the barrier, the cash register and VIP clients.
+
+> Payments and the barrier are simulated. There is no connection to a payment provider or a physical device.
+
 ## Features
 
-### Customers
-- Account registration and login
+### Customers (`User` role)
+- Register, log in and close the account
 - Parking map: available (green), occupied (red) and VIP (yellow) spaces
 - Park in a chosen free space (up to 12 active vehicles per account)
 - Request a payment (PAY, SMS or card), which an administrator confirms
 - Open the barrier after the payment is confirmed
-- History of the last 12 completed parking sessions
+- History of active and the last 12 completed visits, with search by plate or model and paging (5 per page)
 
-### Administrators
+### Administrators (`Administrator` role)
 - Check vehicles in and out
 - Approve or reject payment requests
 - Control the barrier
 - Cash register shifts and reports
-- Manage users, VIP clients and their vehicles
-
-> Payments and the barrier are simulated. There is no connection to a payment provider or a physical device.
+- Users: search by username or email, paging (10 per page), delete
+- VIP clients and vehicles: search by name, phone, email or plate, paging (10 per page)
 
 ## Pricing
 
@@ -141,16 +237,81 @@ A web-based management system for a 100-space parking lot, built with ASP.NET Co
 
 ## VIP subscriptions
 
-Plans include 40, 60 or 80 points per month. One point covers the fee for one paid parking session. Extra added points do not reset at the start of the month.
+Plans include 40, 60 or 80 points per month. One point covers the fee for one paid parking session. Monthly points are used first, then extra added points. Monthly points are renewed the first time VIP data is accessed in a new month. Added points do not reset.
 
 ## Tech stack
 
 - C# / .NET 8
-- ASP.NET Core MVC and Razor
+- ASP.NET Core MVC and Razor (Areas, sections, partial views)
 - ASP.NET Core Identity
-- Entity Framework Core 8
-- SQL Server
-- Testing: xUnit, Moq, MyTested.AspNetCore.Mvc, SQLite (in-memory)
+- Entity Framework Core 8 and SQL Server
+- Bootstrap and jQuery Validation
+- Testing: xUnit, Moq, MyTested.AspNetCore.Mvc, SQLite (in-memory), coverlet
+
+## Architecture and layers
+
+| Layer | Folders | Responsibility |
+|---|---|---|
+| Presentation | `Views/`, `Areas/Admin/Views/`, `wwwroot/` | Razor views and client scripts |
+| Controllers | `Controllers/`, `Areas/Admin/Controllers/` | HTTP requests, authorization, input validation |
+| Business logic | `Services/` | Parking, payments, pricing, accounts |
+| Data | `Data/`, `Migrations/` | `ParkoDbContext`, constraints, migrations |
+| Models | `Models/` | Entities, view models, `PagedList<T>` |
+
+Dependencies are provided through Dependency Injection (registered in `Program.cs`).
+
+`ParkingController` and `VipController` still also use `ParkoDbContext` directly. Moving those queries into services is a possible future improvement.
+
+### Main tables
+
+`Car`, `ParkingSpace`, `Client`, `VipCarRecord`, `VipPoint`, `CashRegisterShift`, `CashRegisterPayment` and the ASP.NET Core Identity tables.
+
+## Services
+
+| Service | Purpose |
+|---|---|
+| `ParkingService` | Check-in and check-out, payment requests, barrier, cash register, VIP points, history |
+| `ParkingPricing` | Static class that calculates the parking fee and additional time |
+| `IAccountService` / `AccountService` | Register, log in, log out, close account |
+| `IUserManagementService` / `UserManagementService` | User list (search and paging) and deletion |
+| `IdentitySeeder` | Creates the roles and the administrator account |
+
+## Validation
+
+**Client side:** jQuery Validation Unobtrusive, driven by view model attributes.
+
+**Server side:**
+- Data Annotations and `ModelState`
+- License plates are normalized (spaces and hyphens removed, upper case, look-alike Cyrillic letters mapped to Latin) and must be 4 to 12 characters
+- Vehicle model is up to 35 characters
+- A vehicle cannot be parked twice, and a space cannot hold two vehicles
+- Barrier time is 1 to 15 minutes
+
+**Database:**
+- Unique filtered indexes for the active plate and the active space
+- Unique VIP plate and at most one open cash register shift
+- Check constraints for space number (1–100), VIP points and plans, vehicle year, lengths and non-negative price
+
+**Passwords:** at least 8 characters at registration. Outside Development a digit, a lowercase letter, an uppercase letter and a special character are also required. After 5 failed attempts the account is locked for 10 minutes.
+
+## Security and error handling
+
+- **SQL Injection:** application queries use LINQ
+- **XSS:** Razor encodes output automatically
+- **CSRF:** every POST action has `[ValidateAntiForgeryToken]`
+- **Access:** `[Authorize]` and roles
+- **Errors:** custom 404, 403 and 500 pages (the unhandled-error page is shown outside Development)
+
+## Seed data
+
+| Data | Where |
+|---|---|
+| 100 parking spaces | `ParkoDbContext` (`HasData`) |
+| First cash register shift | `ParkoDbContext` (`HasData`) |
+| `User` and `Administrator` roles | `IdentitySeeder` on startup |
+| Administrator account (`admin@parko.local`) | `IdentitySeeder` on startup |
+
+`IdentitySeeder` also gives the `User` role to accounts without a role and migrates the old `Admin` role to `Administrator`. No sample clients or vehicles are created.
 
 ## Getting started
 
@@ -185,11 +346,24 @@ AdminAccount__UserName=<username>
 AdminAccount__Password=<strong password>
 ```
 
-## Tests
+## Tests and coverage
 
 ```bash
-dotnet test Parko.Tests
+dotnet test Parko.Tests --collect:"XPlat Code Coverage"
 ```
+
+The `coverage.cobertura.xml` report is written to `Parko.Tests/TestResults/`.
+
+| Test file | What it checks |
+|---|---|
+| `ParkingServiceValidationTests` | Parking, payments, check-out, VIP points, cash register, history |
+| `ParkingPricingTests` | Rates and free minutes |
+| `AccountServiceTests` | Register, log in, log out, close account |
+| `UserManagementServiceTests` | User list, search, paging and deletion |
+| `AccountControllerTests` | Login and registration views, redirect after login |
+| `PagedListTests` | Paging boundaries |
+
+**Target:** at least 65% coverage of the business logic in `Services/`. The measured percentage is not recorded here yet.
 
 ## Project structure
 
