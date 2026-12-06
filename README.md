@@ -23,11 +23,12 @@ Parko обслужва два вида потребители. **Клиентъ�
 - История с активните и последните 12 приключени паркирания, с търсене по номер или модел и странициране (по 5)
 
 ### Администратори (роля `Administrator`)
+- При вход се отваря администраторското табло с обобщени данни за профилите, автомобилите, заетите места, клиентите и плащанията
 - Регистриране и освобождаване на автомобили
 - Одобряване и отхвърляне на заявки за плащане
 - Управление на бариерата
 - Касови смени и отчети
-- Страница „Search“ (само за администратор): търсене по номер, модел, потребител или място
+- Страница „Search“ (само за администратор): търсене във всички категории или поотделно в потребители, автомобили, места, клиенти, плащания и VIP автомобили; показват се до 100 резултата за категория
 - Потребители: търсене по име или имейл, странициране (по 10), изтриване
 - VIP клиенти и автомобили: търсене по име, телефон, имейл или номер, странициране (по 10)
 
@@ -82,7 +83,6 @@ Parko обслужва два вида потребители. **Клиентъ�
 | `ParkingPricing` | Статичен клас за изчисляване на таксата и допълнителното време |
 | `IAccountService` / `AccountService` | Регистрация, вход, изход, закриване на профил |
 | `IUserManagementService` / `UserManagementService` | Списък с потребители (търсене и странициране) и изтриване |
-| `IVehicleSearchService` / `VehicleSearchService` | Търсене на автомобили по номер, модел, потребител или място (със странициране) |
 | `IdentitySeeder` | Създава ролите и администраторския профил |
 
 ## Валидации
@@ -169,9 +169,7 @@ dotnet test Parko.Tests --collect:"XPlat Code Coverage"
 | `ParkingPricingTests` | Тарифи и безплатни минути |
 | `AccountServiceTests` | Регистрация, вход, изход, закриване на профил |
 | `UserManagementServiceTests` | Списък, търсене, странициране и изтриване на потребители |
-| `AccountControllerTests` | Изгледи за вход и регистрация, пренасочване след вход |
-| `PagedListTests` | Граници на страницирането |
-| `VehicleSearchServiceTests` | Търсене на автомобили |
+| `AccountControllerTests` | Проверки на MVC действията с MyTested.AspNetCore.Mvc и пренасочване след вход |
 
 **Цел:** поне 65% покритие на бизнес логиката в `Services/`. Измереният процент още не е записан тук.
 
@@ -223,11 +221,12 @@ Parko serves two kinds of users. A **customer** creates an account, parks a vehi
 - History of active and the last 12 completed visits, with search by plate or model and paging (5 per page)
 
 ### Administrators (`Administrator` role)
+- Sign-in opens the admin dashboard, with summary counts for accounts, vehicles, occupied spaces, clients and payments
 - Check vehicles in and out
 - Approve or reject payment requests
 - Control the barrier
 - Cash register shifts and reports
-- „Search“ page (administrator only): search by plate, model, user or space
+- “Search” page (administrator only): search all categories or filter by user accounts, cars, parking spaces, clients, payments or VIP vehicles; up to 100 results per category
 - Users: search by username or email, paging (10 per page), delete
 - VIP clients and vehicles: search by name, phone, email or plate, paging (10 per page)
 
@@ -282,7 +281,6 @@ Dependencies are provided through Dependency Injection (registered in `Program.c
 | `ParkingPricing` | Static class that calculates the parking fee and additional time |
 | `IAccountService` / `AccountService` | Register, log in, log out, close account |
 | `IUserManagementService` / `UserManagementService` | User list (search and paging) and deletion |
-| `IVehicleSearchService` / `VehicleSearchService` | Vehicle search by plate, model, user or space (with paging) |
 | `IdentitySeeder` | Creates the roles and the administrator account |
 
 ## Validation
@@ -369,9 +367,7 @@ The `coverage.cobertura.xml` report is written to `Parko.Tests/TestResults/`.
 | `ParkingPricingTests` | Rates and free minutes |
 | `AccountServiceTests` | Register, log in, log out, close account |
 | `UserManagementServiceTests` | User list, search, paging and deletion |
-| `AccountControllerTests` | Login and registration views, redirect after login |
-| `PagedListTests` | Paging boundaries |
-| `VehicleSearchServiceTests` | Vehicle search |
+| `AccountControllerTests` | MVC action tests with MyTested.AspNetCore.Mvc and redirect after login |
 
 **Target:** at least 65% coverage of the business logic in `Services/`. The measured percentage is not recorded here yet.
 

@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Moq;
 using MyTested.AspNetCore.Mvc;
 using Parko.Controllers;
@@ -17,7 +19,7 @@ public class AccountControllerTests
     public void Login_returns_the_login_view_and_model()
         => MyController<AccountController>
             .Instance(instance => instance
-                .WithDependencies(Mock.Of<IAccountService>()))
+                .WithDependencies(Mock.Of<IAccountService>(), CreateUserManager().Object))
             .Calling(controller => controller.Login((string?)null))
             .ShouldReturn()
             .View(result => result
@@ -28,7 +30,7 @@ public class AccountControllerTests
     public void Register_returns_the_registration_view_and_model()
         => MyController<AccountController>
             .Instance(instance => instance
-                .WithDependencies(Mock.Of<IAccountService>()))
+                .WithDependencies(Mock.Of<IAccountService>(), CreateUserManager().Object))
             .Calling(controller => controller.Register())
             .ShouldReturn()
             .View(result => result
@@ -40,7 +42,10 @@ public class AccountControllerTests
         var accountService = new Mock<IAccountService>();
         accountService.Setup(service => service.LoginAsync("sam", "secret", false))
             .ReturnsAsync(Microsoft.AspNetCore.Identity.SignInResult.Success);
-        var controller = new AccountController(accountService.Object);
+        var users = CreateUserManager();
+        users.Setup(manager => manager.FindByNameAsync("sam")).ReturnsAsync((ApplicationUser?)null);
+        users.Setup(manager => manager.FindByEmailAsync("sam")).ReturnsAsync((ApplicationUser?)null);
+        var controller = new AccountController(accountService.Object, users.Object);
         controller.TempData = new TempDataDictionary(new DefaultHttpContext(), Mock.Of<ITempDataProvider>());
         var urlHelper = new Mock<IUrlHelper>();
         urlHelper.Setup(helper => helper.IsLocalUrl("/Parking/Index")).Returns(true);
@@ -64,7 +69,10 @@ public class AccountControllerTests
         var accountService = new Mock<IAccountService>();
         accountService.Setup(service => service.LoginAsync("sam", "secret", false))
             .ReturnsAsync(Microsoft.AspNetCore.Identity.SignInResult.Success);
-        var controller = new AccountController(accountService.Object);
+        var users = CreateUserManager();
+        users.Setup(manager => manager.FindByNameAsync("sam")).ReturnsAsync((ApplicationUser?)null);
+        users.Setup(manager => manager.FindByEmailAsync("sam")).ReturnsAsync((ApplicationUser?)null);
+        var controller = new AccountController(accountService.Object, users.Object);
         controller.TempData = new TempDataDictionary(new DefaultHttpContext(), Mock.Of<ITempDataProvider>());
         var urlHelper = new Mock<IUrlHelper>();
         urlHelper.Setup(helper => helper.IsLocalUrl("https://example.com")).Returns(false);
@@ -78,5 +86,20 @@ public class AccountControllerTests
         var redirect = Assert.IsType<RedirectToActionResult>(result);
         Assert.Equal("Index", redirect.ActionName);
         Assert.Equal("Home", redirect.ControllerName);
+    }
+
+    private static Mock<UserManager<ApplicationUser>> CreateUserManager()
+    {
+        var store = new Mock<IUserStore<ApplicationUser>>();
+        return new Mock<UserManager<ApplicationUser>>(
+            store.Object,
+            Options.Create(new IdentityOptions()),
+            new PasswordHasher<ApplicationUser>(),
+            Array.Empty<IUserValidator<ApplicationUser>>(),
+            Array.Empty<IPasswordValidator<ApplicationUser>>(),
+            new UpperInvariantLookupNormalizer(),
+            new IdentityErrorDescriber(),
+            null!,
+            Mock.Of<ILogger<UserManager<ApplicationUser>>>());
     }
 }
