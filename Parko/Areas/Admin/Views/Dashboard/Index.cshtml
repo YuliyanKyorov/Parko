@@ -1,0 +1,57 @@
+@model Parko.Models.AdminDashboardViewModel
+@{
+    ViewData["Title"] = "Admin dashboard";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="h3 mb-1">Admin dashboard</h1>
+        <p class="text-secondary mb-0">Overview of users, parking and payments.</p>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-lg-4">
+        <div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <h2 class="h6 text-secondary">Registered users</h2>
+            <div class="display-6 fw-bold">@Model.RegisteredUserCount</div>
+        </div></div>
+    </div>
+    <div class="col-sm-6 col-lg-4">
+        <div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <h2 class="h6 text-secondary">Vehicles in history</h2>
+            <div class="display-6 fw-bold">@Model.CarCount</div>
+        </div></div>
+    </div>
+    <div class="col-sm-6 col-lg-4">
+        <div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <h2 class="h6 text-secondary">Occupied spaces</h2>
+            <div class="display-6 fw-bold">@Model.OccupiedSpaceCount</div>
+        </div></div>
+    </div>
+    <div class="col-sm-6 col-lg-4">
+        <div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <h2 class="h6 text-secondary">VIP clients</h2>
+            <div class="display-6 fw-bold">@Model.VipClientCount</div>
+        </div></div>
+    </div>
+    <div class="col-sm-6 col-lg-4">
+        <div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <h2 class="h6 text-secondary">Regular clients</h2>
+            <div class="display-6 fw-bold">@Model.ClientCount</div>
+        </div></div>
+    </div>
+    <div class="col-sm-6 col-lg-4">
+        <div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <h2 class="h6 text-secondary">Payments</h2>
+            <div class="display-6 fw-bold">@Model.PaymentCount</div>
+        </div></div>
+    </div>
+</div>
+
+<div class="d-flex flex-wrap gap-2">
+    <a asp-area="Admin" asp-controller="Search" asp-action="Index" class="btn btn-primary">Search records</a>
+    <a asp-area="Admin" asp-controller="Users" asp-action="Index" class="btn btn-outline-primary">Manage users</a>
+    <a asp-area="Admin" asp-controller="Vip" asp-action="Index" class="btn btn-outline-primary">Manage VIP clients</a>
+    <a asp-area="" asp-controller="Parking" asp-action="Index" class="btn btn-outline-secondary">Parking board</a>
+</div>

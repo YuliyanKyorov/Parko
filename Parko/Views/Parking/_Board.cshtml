@@ -63,7 +63,7 @@
                         <label class="visually-hidden" for="overtime-minutes-@c.Id">Minutes to add</label>
                         <input id="overtime-minutes-@c.Id" form="checkout-payment-@c.Id" type="number" name="additionalMinutes" min="0" class="form-control form-control-sm" style="width: 9rem" placeholder="Add minutes" aria-label="Minutes to add after payment">
                         <small class="d-block text-secondary">Elapsed: @Math.Ceiling(Math.Max(0d, (DateTime.UtcNow - c.PaymentConfirmedAt.Value).TotalMinutes)) min</small>
-                        <small class="text-secondary">0.02 € / min</small>
+                        <small class="text-secondary">First @Parko.Services.ParkingPricing.ExitGraceMinutes min free, then 0.02 € / min</small>
                     }
                     else if (c.ReleaseTime == null)
                     {
@@ -109,7 +109,7 @@
                                 <form id="checkout-direct-@c.Id" asp-controller="Parking" asp-action="CheckOut" method="post" class="mt-2"
                                   onsubmit="return confirm('Check out this vehicle now and record the current parking charge as cash?');">
                                 <input type="hidden" name="id" value="@c.Id">
-                                <input type="hidden" name="barrierMinutes" value="15">
+                                <input type="hidden" name="barrierMinutes" value="5">
                                 <button type="submit" class="btn btn-outline-primary btn-sm">Check out manually</button>
                             </form>
                         }
@@ -129,7 +129,7 @@
                                 <select id="barrier-minutes-@c.Id" name="barrierMinutes" class="form-select form-select-sm" style="width: auto; min-width: 5rem" required aria-label="Barrier open minutes">
                                     @for (var minute = 1; minute <= 15; minute++)
                                     {
-                                        if (minute == 15)
+                                        if (minute == 5)
                                         {
                                             <option value="@minute" selected>@minute min</option>
                                         }
@@ -162,7 +162,7 @@
                                     <select id="manual-barrier-minutes-@c.Id" name="minutes" class="form-select form-select-sm" style="width: auto; min-width: 5rem" required aria-label="Manual barrier open minutes">
                                         @for (var minute = 1; minute <= 15; minute++)
                                         {
-                                            if (minute == 15)
+                                            if (minute == 5)
                                             {
                                                 <option value="@minute" selected>@minute min</option>
                                             }

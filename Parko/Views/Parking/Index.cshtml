@@ -1,6 +1,6 @@
 @model ParkingDashboardViewModel
 @{
-    ViewData["Title"] = Model.IsAdmin ? "Admin dashboard" : "Parking spaces";
+    ViewData["Title"] = Model.IsAdmin ? "Admin parking dashboard" : "Parking spaces";
 }
 
 @if (TempData["Ok"] is string successMessage)
@@ -16,7 +16,7 @@
 {
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-body p-4">
-            <h1 class="h3">Admin dashboard</h1>
+            <h1 class="h3">Admin parking dashboard</h1>
             <p class="text-secondary">View parking availability, register vehicles, and release parked vehicles.</p>
             <form asp-action="CheckIn" method="post" class="row g-3">
                 <div asp-validation-summary="All" class="text-danger"></div>

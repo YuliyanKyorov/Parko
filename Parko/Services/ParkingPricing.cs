@@ -3,6 +3,7 @@ namespace Parko.Services;
 public static class ParkingPricing
 {
     public const int FreeMinutes = 15;
+    public const int ExitGraceMinutes = FreeMinutes;
     public const decimal StandardFirstPeriodRate = 1.20m;
     public const decimal StandardSecondPeriodRate = 1.00m;
     public const decimal StandardTwelveHourRate = 12.00m;

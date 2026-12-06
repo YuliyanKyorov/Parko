@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Identity;
 using System.Security.Claims;
 using Parko.Models;
 using Parko.Services;
@@ -9,18 +10,20 @@ namespace Parko.Controllers;
 public class AccountController : Controller
 {
     private readonly IAccountService _accountService;
+    private readonly UserManager<ApplicationUser> _userManager;
 
-    public AccountController(IAccountService accountService)
+    public AccountController(IAccountService accountService, UserManager<ApplicationUser> userManager)
     {
         _accountService = accountService;
+        _userManager = userManager;
     }
 
     [HttpGet, AllowAnonymous]
-    public IActionResult Login(string? returnUrl = null)
+    public async Task<IActionResult> Login(string? returnUrl = null)
     {
         if (User.Identity?.IsAuthenticated == true)
         {
-            return LocalRedirectIfValid(returnUrl);
+            return await RoleRedirectAsync(returnUrl);
         }
 
         return View(new LoginViewModel { ReturnUrl = returnUrl });
@@ -37,6 +40,13 @@ public class AccountController : Controller
         var result = await _accountService.LoginAsync(model.Login, model.Password, model.RememberMe);
         if (result.Succeeded)
         {
+            var user = await _userManager.FindByNameAsync(model.Login);
+            user ??= await _userManager.FindByEmailAsync(model.Login);
+            if (user is not null && await _userManager.IsInRoleAsync(user, IdentitySeeder.AdministratorRole))
+            {
+                return LocalRedirectIfValid(model.ReturnUrl, "/Admin/Dashboard");
+            }
+
             TempData["ShowParkingCountdown"] = true;
             return LocalRedirectIfValid(model.ReturnUrl);
         }
@@ -49,16 +59,33 @@ public class AccountController : Controller
         return View(model);
     }
 
-    private IActionResult LocalRedirectIfValid(string? returnUrl)
+    private async Task<IActionResult> RoleRedirectAsync(string? returnUrl)
+    {
+        if (User.IsInRole(IdentitySeeder.AdministratorRole))
+        {
+            return LocalRedirectIfValid(returnUrl, "/Admin/Dashboard");
+        }
+
+        return LocalRedirectIfValid(returnUrl);
+    }
+
+    private IActionResult LocalRedirectIfValid(string? returnUrl, string? administratorFallback = null)
         => !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)
             ? LocalRedirect(returnUrl)
-            : RedirectToAction("Index", "Home");
+            : !string.IsNullOrWhiteSpace(administratorFallback)
+                ? Redirect(administratorFallback)
+                : RedirectToAction("Index", "Home");
 
     [HttpGet, AllowAnonymous]
     public IActionResult Register()
     {
         if (User.Identity?.IsAuthenticated == true)
         {
+            if (User.IsInRole(IdentitySeeder.AdministratorRole))
+            {
+                return RedirectToAction("Index", "Dashboard", new { area = "Admin" });
+            }
+
             return RedirectToAction("Index", "Home");
         }
 

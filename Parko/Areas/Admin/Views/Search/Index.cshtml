@@ -1,0 +1,231 @@
+@model Parko.Models.AdminSearchViewModel
+@{
+    ViewData["Title"] = "Global search";
+}
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        <h1 class="h3 mb-3">Administrator search</h1>
+
+        <form method="get" asp-action="Index" asp-controller="Search" asp-area="Admin"
+              class="row g-2 mb-4" role="search">
+            <div class="col-md-7">
+                <input type="search" name="search" value="@Model.Search" maxlength="100"
+                       class="form-control" placeholder="Name, license plate, email, phone or amount"
+                       aria-label="Search term">
+            </div>
+            <div class="col-md-3">
+                <select name="category" class="form-select" aria-label="Search category">
+                    @{
+                        var categories = new[]
+                        {
+                            ("All", "All categories"),
+                            ("Users", "User accounts"),
+                            ("Cars", "Cars"),
+                            ("ParkingSpaces", "Parking spaces"),
+                            ("Clients", "Clients"),
+                            ("Payments", "Payments"),
+                            ("VIP", "VIP users")
+                        };
+                    }
+                    @foreach (var category in categories)
+                    {
+                        @if (Model.Category == category.Item1)
+                        {
+                            <option value="@category.Item1" selected>@category.Item2</option>
+                        }
+                        else
+                        {
+                            <option value="@category.Item1">@category.Item2</option>
+                        }
+                    }
+                </select>
+            </div>
+            <div class="col-md-2 d-grid">
+                <button type="submit" class="btn btn-primary">Search</button>
+            </div>
+        </form>
+
+        @if (string.IsNullOrWhiteSpace(Model.Search))
+        {
+            <p class="text-secondary mb-0">Enter a search term to search administrator records.</p>
+        }
+        else
+        {
+            var total = Model.Users.Count + Model.Cars.Count + Model.ParkingSpaces.Count +
+                        Model.Clients.Count + Model.Payments.Count + Model.VipCarRecords.Count;
+            <p class="text-secondary">Found <strong>@total</strong> result(s) for "@Model.Search".</p>
+
+            @if (Model.Category is "All" or "Users")
+            {
+                <h2 class="h5 mt-4">User accounts</h2>
+                @if (Model.Users.Count == 0)
+                {
+                    <p class="text-secondary">No user accounts found.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-striped align-middle">
+                            <thead><tr><th>Username</th><th>Email</th></tr></thead>
+                            <tbody>
+                                @foreach (var user in Model.Users)
+                                {
+                                    <tr><td>@user.UserName</td><td>@user.Email</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            }
+
+            @if (Model.Category is "All" or "Cars")
+            {
+                <h2 class="h5 mt-4">Cars</h2>
+                @if (Model.Cars.Count == 0)
+                {
+                    <p class="text-secondary">No cars found.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-striped align-middle">
+                            <thead><tr><th>Plate</th><th>Model</th><th>Owner</th><th>Space</th><th>Entry</th><th>Status</th></tr></thead>
+                            <tbody>
+                                @foreach (var car in Model.Cars)
+                                {
+                                    <tr>
+                                        <td><strong>@car.Vehicle</strong></td>
+                                        <td>@car.Model</td>
+                                        <td>@(car.Owner?.UserName ?? "-")</td>
+                                        <td>@car.ParkingSpaceId</td>
+                                        <td>@car.EntryTime.ToLocalTime().ToString("g")</td>
+                                        <td>@(car.ReleaseTime is null ? "Parked" : "Released")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            }
+
+            @if (Model.Category is "All" or "ParkingSpaces")
+            {
+                <h2 class="h5 mt-4">Parking spaces</h2>
+                @if (Model.ParkingSpaces.Count == 0)
+                {
+                    <p class="text-secondary">No parking spaces found.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-striped align-middle">
+                            <thead><tr><th>Space</th><th>Status</th><th>Current car</th><th>Owner</th></tr></thead>
+                            <tbody>
+                                @foreach (var space in Model.ParkingSpaces)
+                                {
+                                    var current = space.Cars.FirstOrDefault(car => car.ReleaseTime is null);
+                                    <tr>
+                                        <td><strong>@space.Id</strong></td>
+                                        <td>@(current is null ? "Free" : "Occupied")</td>
+                                        <td>@(current?.Vehicle ?? "-")</td>
+                                        <td>@(current?.Owner?.UserName ?? "-")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            }
+
+            @if (Model.Category is "All" or "Clients")
+            {
+                <h2 class="h5 mt-4">Clients</h2>
+                @if (Model.Clients.Count == 0)
+                {
+                    <p class="text-secondary">No clients found.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-striped align-middle">
+                            <thead><tr><th>Name</th><th>Address</th><th>Phone</th><th>Email</th><th>VIP</th></tr></thead>
+                            <tbody>
+                                @foreach (var client in Model.Clients)
+                                {
+                                    <tr>
+                                        <td><strong>@client.FirstName @client.LastName</strong></td>
+                                        <td>@client.Address, @client.City, @client.Country</td>
+                                        <td>@client.Phone</td>
+                                        <td>@client.Email</td>
+                                        <td>@(client.VipPoint is null ? "No" : $"VIP {client.VipPoint.PlanAllowance}")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            }
+
+            @if (Model.Category is "All" or "Payments")
+            {
+                <h2 class="h5 mt-4">Payments</h2>
+                @if (Model.Payments.Count == 0)
+                {
+                    <p class="text-secondary">No payments found.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-striped align-middle">
+                            <thead><tr><th>Vehicle</th><th>Model</th><th>User</th><th>Amount</th><th>Method</th><th>Paid at</th></tr></thead>
+                            <tbody>
+                                @foreach (var payment in Model.Payments)
+                                {
+                                    <tr>
+                                        <td><strong>@payment.Vehicle</strong></td>
+                                        <td>@payment.Model</td>
+                                        <td>@(payment.UserName ?? "-")</td>
+                                        <td>@payment.Amount.ToString("0.00")</td>
+                                        <td>@payment.PaymentMethod</td>
+                                        <td>@payment.PaidAt.ToLocalTime().ToString("g")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            }
+
+            @if (Model.Category is "All" or "VIP")
+            {
+                <h2 class="h5 mt-4">VIP users and vehicles</h2>
+                @if (Model.VipCarRecords.Count == 0)
+                {
+                    <p class="text-secondary">No VIP users or vehicles found.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-striped align-middle">
+                            <thead><tr><th>VIP client</th><th>Phone</th><th>Vehicle</th><th>Model</th><th>Color / year</th><th>Points</th></tr></thead>
+                            <tbody>
+                                @foreach (var vipCar in Model.VipCarRecords)
+                                {
+                                    <tr>
+                                        <td>@(vipCar.Client is null ? "-" : $"{vipCar.Client.FirstName} {vipCar.Client.LastName}")</td>
+                                        <td>@(vipCar.Client?.Phone ?? "-")</td>
+                                        <td><strong>@vipCar.Vehicle</strong></td>
+                                        <td>@vipCar.Model</td>
+                                        <td>@vipCar.Color / @vipCar.Year</td>
+                                        <td>@(vipCar.Client?.VipPoint?.TotalAvailablePoints.ToString() ?? "-")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            }
+        }
+    </div>
+</div>

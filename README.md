@@ -27,6 +27,7 @@ Parko обслужва два вида потребители. **Клиентъ�
 - Одобряване и отхвърляне на заявки за плащане
 - Управление на бариерата
 - Касови смени и отчети
+- Страница „Search“ (само за администратор): търсене по номер, модел, потребител или място
 - Потребители: търсене по име или имейл, странициране (по 10), изтриване
 - VIP клиенти и автомобили: търсене по име, телефон, имейл или номер, странициране (по 10)
 
@@ -39,6 +40,8 @@ Parko обслужва два вида потребители. **Клиентъ�
 | Над 6 и до 12 часа | 1.00 € на започнат час за целия престой (след безплатните минути) |
 | Над 12 часа | 12.00 € на всеки започнат 12-часов период |
 | Допълнително време | 0.02 € на минута |
+
+След потвърдено плащане клиентът има 10 безплатни минути да излезе. Допълнителното време се начислява само за минутите след тях.
 
 ## VIP абонаменти
 
@@ -79,6 +82,7 @@ Parko обслужва два вида потребители. **Клиентъ�
 | `ParkingPricing` | Статичен клас за изчисляване на таксата и допълнителното време |
 | `IAccountService` / `AccountService` | Регистрация, вход, изход, закриване на профил |
 | `IUserManagementService` / `UserManagementService` | Списък с потребители (търсене и странициране) и изтриване |
+| `IVehicleSearchService` / `VehicleSearchService` | Търсене на автомобили по номер, модел, потребител или място (със странициране) |
 | `IdentitySeeder` | Създава ролите и администраторския профил |
 
 ## Валидации
@@ -167,6 +171,7 @@ dotnet test Parko.Tests --collect:"XPlat Code Coverage"
 | `UserManagementServiceTests` | Списък, търсене, странициране и изтриване на потребители |
 | `AccountControllerTests` | Изгледи за вход и регистрация, пренасочване след вход |
 | `PagedListTests` | Граници на страницирането |
+| `VehicleSearchServiceTests` | Търсене на автомобили |
 
 **Цел:** поне 65% покритие на бизнес логиката в `Services/`. Измереният процент още не е записан тук.
 
@@ -222,6 +227,7 @@ Parko serves two kinds of users. A **customer** creates an account, parks a vehi
 - Approve or reject payment requests
 - Control the barrier
 - Cash register shifts and reports
+- „Search“ page (administrator only): search by plate, model, user or space
 - Users: search by username or email, paging (10 per page), delete
 - VIP clients and vehicles: search by name, phone, email or plate, paging (10 per page)
 
@@ -234,6 +240,8 @@ Parko serves two kinds of users. A **customer** creates an account, parks a vehi
 | Over 6 and up to 12 hours | €1.00 per started hour for the whole stay (after the free minutes) |
 | Over 12 hours | €12.00 per started 12-hour period |
 | Additional time | €0.02 per minute |
+
+After a payment is confirmed, the customer has 10 free minutes to leave. Additional time is charged only for the minutes after that.
 
 ## VIP subscriptions
 
@@ -274,6 +282,7 @@ Dependencies are provided through Dependency Injection (registered in `Program.c
 | `ParkingPricing` | Static class that calculates the parking fee and additional time |
 | `IAccountService` / `AccountService` | Register, log in, log out, close account |
 | `IUserManagementService` / `UserManagementService` | User list (search and paging) and deletion |
+| `IVehicleSearchService` / `VehicleSearchService` | Vehicle search by plate, model, user or space (with paging) |
 | `IdentitySeeder` | Creates the roles and the administrator account |
 
 ## Validation
@@ -362,6 +371,7 @@ The `coverage.cobertura.xml` report is written to `Parko.Tests/TestResults/`.
 | `UserManagementServiceTests` | User list, search, paging and deletion |
 | `AccountControllerTests` | Login and registration views, redirect after login |
 | `PagedListTests` | Paging boundaries |
+| `VehicleSearchServiceTests` | Vehicle search |
 
 **Target:** at least 65% coverage of the business logic in `Services/`. The measured percentage is not recorded here yet.
 

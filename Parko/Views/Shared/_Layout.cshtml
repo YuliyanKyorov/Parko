@@ -16,6 +16,33 @@
             }
         }
 
+        .navbar .nav-action-button {
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+        }
+
+        .navbar .nav-action-button:hover,
+        .navbar .nav-action-button:focus-visible {
+            color: #fff;
+            transform: translateY(-1px);
+        }
+
+        .navbar .nav-action-dashboard:hover,
+        .navbar .nav-action-dashboard:focus-visible { background-color: #0d6efd; border-color: #0d6efd; }
+        .navbar .nav-action-users:hover,
+        .navbar .nav-action-users:focus-visible { background-color: #198754; border-color: #198754; }
+        .navbar .nav-action-search:hover,
+        .navbar .nav-action-search:focus-visible { background-color: #6f42c1; border-color: #6f42c1; }
+        .navbar .nav-action-parking:hover,
+        .navbar .nav-action-parking:focus-visible { background-color: #fd7e14; border-color: #fd7e14; }
+        .navbar .nav-action-chat:hover,
+        .navbar .nav-action-chat:focus-visible { background-color: #20c997; border-color: #20c997; }
+        .navbar .nav-action-vip:hover,
+        .navbar .nav-action-vip:focus-visible { background-color: #ffc107; border-color: #ffc107; color: #212529; }
+        .navbar .nav-action-delete:hover,
+        .navbar .nav-action-delete:focus-visible { background-color: #dc3545; border-color: #dc3545; }
+        .navbar .nav-action-logout:hover,
+        .navbar .nav-action-logout:focus-visible { background-color: #343a40; border-color: #343a40; }
+
         .field-validation-error,
         .field-validation-valid,
         .validation-summary-errors,
@@ -251,22 +278,24 @@
                     {
                         @if (User.IsInRole("Administrator"))
                         {
-                            <li class="nav-item"><a class="nav-link" asp-area="Admin" asp-controller="Users" asp-action="Index">Users</a></li>
+                            <li class="nav-item"><a class="btn btn-outline-light btn-sm nav-action-button nav-action-dashboard" asp-area="Admin" asp-controller="Dashboard" asp-action="Index">Admin parking dashboard</a></li>
+                            <li class="nav-item"><a class="btn btn-outline-light btn-sm nav-action-button nav-action-users" asp-area="Admin" asp-controller="Users" asp-action="Index">Users</a></li>
+                            <li class="nav-item"><a class="btn btn-outline-light btn-sm nav-action-button nav-action-search" asp-area="Admin" asp-controller="Search" asp-action="Index">Search</a></li>
                         }
-                        <li class="nav-item"><a class="btn btn-outline-light btn-sm" asp-area="" asp-controller="Parking" asp-action="Index">Parking spaces</a></li>
-                        <li class="nav-item"><a class="btn btn-outline-light btn-sm" href="https://wa.me/359878770011" target="_blank" rel="noopener noreferrer">Chat with administrator</a></li>
+                        <li class="nav-item"><a class="btn btn-outline-light btn-sm nav-action-button nav-action-parking" asp-area="" asp-controller="Parking" asp-action="Index">Parking board</a></li>
+                        <li class="nav-item"><a class="btn btn-outline-light btn-sm nav-action-button nav-action-chat" href="https://wa.me/359878770011" target="_blank" rel="noopener noreferrer">Chat with administrator</a></li>
                         @if (User.IsInRole("Administrator"))
                         {
-                            <li class="nav-item"><a class="nav-link" asp-area="Admin" asp-controller="Vip" asp-action="Index">VIP clients</a></li>
+                            <li class="nav-item"><a class="btn btn-outline-light btn-sm nav-action-button nav-action-vip" asp-area="Admin" asp-controller="Vip" asp-action="Index">VIP clients</a></li>
                         }
                         <li class="nav-item"><span class="navbar-text px-lg-2 navbar-user-name">@User.Identity.Name</span></li>
                         @if (!User.IsInRole("Administrator"))
                         {
-                            <li class="nav-item"><a class="btn btn-outline-light btn-sm" asp-area="" asp-controller="Account" asp-action="CloseAccount">Delete account</a></li>
+                            <li class="nav-item"><a class="btn btn-outline-light btn-sm nav-action-button nav-action-delete" asp-area="" asp-controller="Account" asp-action="CloseAccount">Delete account</a></li>
                         }
                         <li class="nav-item">
                             <form asp-area="" asp-controller="Account" asp-action="Logout" method="post">
-                                <button type="submit" class="btn btn-outline-light btn-sm">Log out</button>
+                                <button type="submit" class="btn btn-outline-light btn-sm nav-action-button nav-action-logout">Log out</button>
                             </form>
                         </li>
                     }

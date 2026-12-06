@@ -295,7 +295,7 @@ public class ParkingController : Controller
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> CheckOut(
         int id,
-        [Range(1, 15)] int barrierMinutes = 15,
+        [Range(1, 15)] int barrierMinutes = 5,
         [Range(0, int.MaxValue)] int? additionalMinutes = null)
     {
         if (!ModelState.IsValid)
