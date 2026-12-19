@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@ViewData["Title"] - Parko</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="~/css/chat.css" asp-append-version="true">
     <style>
         @@media (min-width: 1200px) {
             .navbar-user-name {
@@ -283,7 +284,12 @@
                             <li class="nav-item"><a class="btn btn-outline-light btn-sm nav-action-button nav-action-search" asp-area="Admin" asp-controller="Search" asp-action="Index">Search</a></li>
                         }
                         <li class="nav-item"><a class="btn btn-outline-light btn-sm nav-action-button nav-action-parking" asp-area="" asp-controller="Parking" asp-action="Index">Parking board</a></li>
-                        <li class="nav-item"><a class="btn btn-outline-light btn-sm nav-action-button nav-action-chat" href="https://wa.me/359878770011" target="_blank" rel="noopener noreferrer">Chat with administrator</a></li>
+                        <li class="nav-item">
+                            <button type="button" class="btn btn-outline-light btn-sm nav-action-button nav-action-chat" data-chat-toggle>
+                                @(User.IsInRole("Administrator") ? "Chat with users" : "Chat with administrator")
+                                <span class="badge bg-danger chat-badge" data-chat-badge hidden>0</span>
+                            </button>
+                        </li>
                         @if (User.IsInRole("Administrator"))
                         {
                             <li class="nav-item"><a class="btn btn-outline-light btn-sm nav-action-button nav-action-vip" asp-area="Admin" asp-controller="Vip" asp-action="Index">VIP clients</a></li>
@@ -330,6 +336,12 @@
             }
         });
     </script>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        @await Html.PartialAsync("_Chat")
+        <script src="~/lib/signalr/signalr.min.js"></script>
+        <script src="~/js/chat.js" asp-append-version="true"></script>
+    }
     @await Html.PartialAsync("_ValidationScriptsPartial")
     @await RenderSectionAsync("Scripts", required: false)
 </body>

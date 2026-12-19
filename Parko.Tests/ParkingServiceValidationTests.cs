@@ -164,10 +164,11 @@ public class ParkingServiceValidationTests
         db.ChangeTracker.Clear();
         Assert.True((await service.OpenPaymentBarrierAsync(car.Id, owner.Id)).ok);
         db.ChangeTracker.Clear();
-        Assert.True((await service.ClosePaymentBarrierAsync(car.Id, 10)).ok);
+        // 25 minutes after payment: the first 15 are free, the remaining 10 cost 0.02 € each.
+        Assert.True((await service.ClosePaymentBarrierAsync(car.Id, 25)).ok);
 
         car = await db.Cars.SingleAsync();
-        Assert.Equal(car.PaymentConfirmedAt!.Value.AddMinutes(10), car.ReleaseTime);
+        Assert.Equal(car.PaymentConfirmedAt!.Value.AddMinutes(25), car.ReleaseTime);
         Assert.NotNull(car.PaymentConfirmedAt);
         Assert.NotNull(car.PaymentBarrierOpenedAt);
         Assert.Equal(1.40m, car.Price);
@@ -175,6 +176,48 @@ public class ParkingServiceValidationTests
         Assert.Equal(2, await db.CashRegisterPayments.CountAsync());
         Assert.Contains(await db.CashRegisterPayments.ToListAsync(), payment => payment.PaymentMethod == "CARD" && payment.Amount == 1.20m);
         Assert.Contains(await db.CashRegisterPayments.ToListAsync(), payment => payment.PaymentMethod == "OVERTIME" && payment.Amount == 0.20m);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(10)]
+    [InlineData(15)]
+    public async Task Closing_payment_barrier_within_the_free_exit_time_adds_no_overtime(int minutesAfterPayment)
+    {
+        await using var db = CreateDb();
+        var car = await AddPaidCustomerCarAsync(db);
+        var service = new ParkingService(db);
+
+        var result = await service.ClosePaymentBarrierAsync(car.Id, minutesAfterPayment);
+
+        Assert.True(result.ok);
+        db.ChangeTracker.Clear();
+        car = await db.Cars.SingleAsync();
+        Assert.Equal(car.PaymentConfirmedAt!.Value.AddMinutes(minutesAfterPayment), car.ReleaseTime);
+        Assert.Equal(1.20m, car.Price);
+        Assert.Equal(1.20m, (await db.CashRegisterShifts.SingleAsync()).Total);
+        Assert.DoesNotContain(await db.CashRegisterPayments.ToListAsync(), payment => payment.PaymentMethod == "OVERTIME");
+    }
+
+    [Theory]
+    [InlineData(16, 0.02)]
+    [InlineData(25, 0.20)]
+    [InlineData(75, 1.20)]
+    public async Task Closing_payment_barrier_charges_only_minutes_after_the_free_exit_time(int minutesAfterPayment, decimal expectedOvertime)
+    {
+        await using var db = CreateDb();
+        var car = await AddPaidCustomerCarAsync(db);
+        var service = new ParkingService(db);
+
+        var result = await service.ClosePaymentBarrierAsync(car.Id, minutesAfterPayment);
+
+        Assert.True(result.ok);
+        db.ChangeTracker.Clear();
+        car = await db.Cars.SingleAsync();
+        Assert.Equal(1.20m + expectedOvertime, car.Price);
+        var overtime = Assert.Single(await db.CashRegisterPayments.Where(payment => payment.PaymentMethod == "OVERTIME").ToListAsync());
+        Assert.Equal(expectedOvertime, overtime.Amount);
+        Assert.Equal(1.20m + expectedOvertime, (await db.CashRegisterShifts.SingleAsync()).Total);
     }
 
     [Fact]
@@ -479,6 +522,28 @@ public class ParkingServiceValidationTests
         Assert.Equal(CarDeletionResult.CarStillParked, await service.DeleteReleasedCarAsync(active.Id));
         Assert.Equal(CarDeletionResult.Deleted, await service.DeleteReleasedCarAsync(released.Id));
         Assert.Single(db.Cars);
+    }
+
+    // A customer car parked for one hour (1.20 €) whose payment was requested and approved by an administrator.
+    private static async Task<Car> AddPaidCustomerCarAsync(ParkoDbContext db)
+    {
+        var owner = new ApplicationUser { UserName = "customer", Email = "customer@example.test" };
+        db.Users.Add(owner);
+        await db.SaveChangesAsync();
+        var car = new Car
+        {
+            Vehicle = "CA1234AB", Model = "Toyota", EntryTime = DateTime.UtcNow.AddHours(-1),
+            ParkingSpaceId = 1, OwnerUserId = owner.Id
+        };
+        db.Cars.Add(car);
+        await db.SaveChangesAsync();
+
+        var service = new ParkingService(db);
+        Assert.True((await service.RequestPaymentAsync(car.Id, owner.Id, "CARD")).ok);
+        db.ChangeTracker.Clear();
+        Assert.True((await service.ApprovePaymentRequestAsync(car.Id)).ok);
+        db.ChangeTracker.Clear();
+        return car;
     }
 
     private static ParkoDbContext CreateDb()

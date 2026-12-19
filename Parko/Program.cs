@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Parko.Data;
+using Parko.Hubs;
 using Parko.Models;
 using Parko.Services;
 
@@ -43,6 +44,10 @@ internal class Program
         builder.Services.AddScoped<IAccountService, AccountService>();
         builder.Services.AddScoped<IUserManagementService, UserManagementService>();
 
+        // Real-time support chat (registered users <-> administrators)
+        builder.Services.AddSignalR();
+        builder.Services.AddSingleton<ChatStore>();
+
         var app = builder.Build();
 
         // Configuring Error Handling for Migrations
@@ -82,6 +87,17 @@ internal class Program
                 adminPassword);
         }
 
+        // Sample users, VIP clients, cars and payments for local development.
+        // Runs only in Development and only when the database has no business data yet.
+        if (app.Environment.IsDevelopment() && builder.Configuration.GetValue("DemoData:Enabled", true))
+        {
+            await using var demoScope = app.Services.CreateAsyncScope();
+            var demoServices = demoScope.ServiceProvider;
+            await DemoDataSeeder.SeedAsync(
+                demoServices.GetRequiredService<ParkoDbContext>(),
+                demoServices.GetRequiredService<UserManager<ApplicationUser>>());
+        }
+
         // Configuring the web application
         if (!app.Environment.IsDevelopment())
         {
@@ -99,6 +115,7 @@ internal class Program
             name: "areas",
             pattern: "{area:exists}/{controller=Home}/{action=Index}/{id?}");
         app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");
+        app.MapHub<ChatHub>("/hubs/chat");
 
         app.Run();
     }

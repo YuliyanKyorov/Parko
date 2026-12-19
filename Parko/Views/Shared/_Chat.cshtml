@@ -1,0 +1,33 @@
+@{
+    var isAdmin = User.IsInRole("Administrator");
+}
+<div id="chat-toasts" class="chat-toasts" aria-live="polite"></div>
+
+<section id="chat-panel" class="chat-panel @(isAdmin ? "chat-panel-admin" : "")" hidden
+         data-is-admin="@(isAdmin ? "true" : "false")"
+         data-hub-url="@Url.Content("~/hubs/chat")"
+         aria-label="@(isAdmin ? "Chat with users" : "Chat with administrator")">
+    <header class="chat-header">
+        <div>
+            <strong>@(isAdmin ? "Chat with users" : "Chat with administrator")</strong>
+            <small id="chat-status" class="d-block">Connecting…</small>
+        </div>
+        <button type="button" id="chat-close" class="btn-close btn-close-white" aria-label="Close chat"></button>
+    </header>
+    <div class="chat-body">
+        @if (isAdmin)
+        {
+            <ul id="chat-conversations" class="chat-conversations list-unstyled mb-0"></ul>
+        }
+        <div class="chat-main">
+            <div id="chat-title" class="chat-title" @(isAdmin ? "" : "hidden")></div>
+            <div id="chat-messages" class="chat-messages"></div>
+            <div id="chat-error" class="chat-error" hidden></div>
+            <form id="chat-form" class="chat-form" autocomplete="off">
+                <input id="chat-input" type="text" class="form-control form-control-sm" maxlength="500"
+                       placeholder="@(isAdmin ? "Select a user to reply…" : "Write a message…")" aria-label="Message" disabled>
+                <button id="chat-send" type="submit" class="btn btn-primary btn-sm" disabled>Send</button>
+            </form>
+        </div>
+    </div>
+</section>

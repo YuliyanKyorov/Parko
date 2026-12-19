@@ -541,7 +541,9 @@ public partial class ParkingService(ParkoDbContext db)
         var releasedAt = simMinutes.HasValue
             ? car.PaymentConfirmedAt.Value.AddMinutes(simMinutes.Value)
             : checkoutTime;
-        var overtimeCharge = ParkingPricing.CalculateOvertime(overtimeMinutes);
+        // The first ExitGraceMinutes after payment are free; only the time beyond them is charged.
+        var billableOvertimeMinutes = Math.Max(0d, overtimeMinutes - ParkingPricing.ExitGraceMinutes);
+        var overtimeCharge = ParkingPricing.CalculateOvertime(billableOvertimeMinutes);
         if (overtimeCharge > 0m)
         {
             car.Price = (car.Price ?? 0m) + overtimeCharge;
@@ -577,7 +579,7 @@ public partial class ParkingService(ParkoDbContext db)
         }
 
         return (true, overtimeCharge > 0m
-            ? $"Barrier closed. {overtimeMinutes:0} overtime minutes added {overtimeCharge:F2} €; total is {car.Price:F2} €. Space {car.ParkingSpaceId} is free."
+            ? $"Barrier closed. {billableOvertimeMinutes:0} billable overtime minutes added {overtimeCharge:F2} €; total is {car.Price:F2} €. Space {car.ParkingSpaceId} is free."
             : $"Barrier closed. Space {car.ParkingSpaceId} is free.");
     }
 

@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Parko.Models;
@@ -58,6 +58,7 @@ namespace Parko.Data
                 .HasMaxLength(16)
                 .HasDefaultValue("CASH");
             modelBuilder.Entity<Car>().Property(car => car.PaymentRequestMethod).HasMaxLength(8);
+             modelBuilder.Entity<Car>().Property(car => car.PaymentConfirmedAt).HasColumnName("PaymentCompletedAt");
             modelBuilder.Entity<CashRegisterPayment>()
                 .HasOne(payment => payment.CashRegisterShift)
                 .WithMany(shift => shift.Payments)
